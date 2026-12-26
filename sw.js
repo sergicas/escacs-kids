@@ -1,5 +1,5 @@
-// Offline Service Worker for Regne dels Escacs
-const CACHE_NAME = 'regne-escacs-v3';
+// Network-First Offline Service Worker for Regne dels Escacs (auto-updates smoothly on iPhone!)
+const CACHE_NAME = 'regne-escacs-v4';
 const ASSETS = [
   './',
   './index.html',
@@ -36,18 +36,18 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
+// Network-first so iPhone always gets the newest version when online, with full offline fallback
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   event.respondWith(
-    caches.match(event.request).then((cached) => {
-      if (cached) return cached;
-      return fetch(event.request).then((resp) => {
+    fetch(event.request)
+      .then((resp) => {
         if (resp && resp.status === 200 && resp.type === 'basic') {
           const clone = resp.clone();
           caches.open(CACHE_NAME).then((c) => c.put(event.request, clone));
         }
         return resp;
-      }).catch(() => cached);
-    })
+      })
+      .catch(() => caches.match(event.request))
   );
 });
