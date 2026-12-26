@@ -29,11 +29,12 @@
       <button type="button" class="nav-tab" data-nav="lessons">🎓 Escola</button>
       <button type="button" class="nav-tab" data-nav="puzzles">🧩 Reptes</button>
       <button type="button" class="nav-tab" data-nav="play">🤖 Jugar</button>
-      <button type="button" class="nav-tab" data-nav="trophies">🏆 Trofeus</button>
+      <button type="button" class="nav-tab" data-nav="trophies">🏆 Botiga</button>
     </nav>
 
     <div class="top-controls">
       <div class="star-pill" title="Les teves estrelles">⭐ <span id="total-stars">0</span></div>
+      <button type="button" class="audio-pill" id="btn-labels" title="Mostra les lletres de les peces (P, T, C, A, D, R)">🏷️ <span>Noms</span></button>
       <button type="button" class="audio-pill" id="btn-music" title="Activa o desactiva la música">🔇 <span>Música</span></button>
       <button type="button" class="audio-pill active" id="btn-sfx" title="Efectes de so">🔊 <span>Sons</span></button>
       <button type="button" class="audio-pill active" id="btn-voice" title="Veu en català">🗣️ <span>Veu</span></button>
@@ -41,6 +42,16 @@
   </header>
 
   <main class="app-shell" id="app-content"></main>
+
+  <!-- Native iOS-style Bottom Tab Bar for iPhone & Mobile -->
+  <nav class="bottom-tabbar" aria-label="Navegació mòbil">
+    <button type="button" class="btab active" data-nav="home"><span>🏠</span><small>Inici</small></button>
+    <button type="button" class="btab" data-nav="videos"><span>🎬</span><small>Vídeos</small></button>
+    <button type="button" class="btab" data-nav="lessons"><span>🎓</span><small>Escola</small></button>
+    <button type="button" class="btab" data-nav="puzzles"><span>🧩</span><small>Reptes</small></button>
+    <button type="button" class="btab" data-nav="play"><span>🤖</span><small>Jugar</small></button>
+    <button type="button" class="btab" data-nav="trophies"><span>🏆</span><small>Botiga</small></button>
+  </nav>
 
   <script type="module" src="./js/app.js"></script>
 </body>

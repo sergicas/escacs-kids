@@ -1,5 +1,5 @@
 // Offline Service Worker for Regne dels Escacs
-const CACHE_NAME = 'regne-escacs-v2';
+const CACHE_NAME = 'regne-escacs-v3';
 const ASSETS = [
   './',
   './index.html',

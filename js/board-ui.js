@@ -1,12 +1,13 @@
-// Reusable colorful interactive ChessBoard component with animations, stars, hints, and themes
+// Reusable colorful interactive ChessBoard component with smooth gliding, capture bursts, piece labels & 6 themes
 
 import { FILES, RANKS } from './chess-engine.js';
-import { getPieceSVG } from './pieces-svg.js';
+import { getPieceSVG, PIECE_INFO } from './pieces-svg.js';
 
 export const BOARD_THEMES = {
   prat: {
     name: 'Prat Verd',
     emoji: '🌿',
+    cost: 0,
     light: '#F4FBE4',
     dark: '#7BC950',
     border: '#4E9A2D',
@@ -14,6 +15,7 @@ export const BOARD_THEMES = {
   castell: {
     name: 'Castell Blau',
     emoji: '🏰',
+    cost: 0,
     light: '#EFF6FF',
     dark: '#60A5FA',
     border: '#2563EB',
@@ -21,6 +23,7 @@ export const BOARD_THEMES = {
   dolcos: {
     name: 'Dolços Rosa',
     emoji: '🍬',
+    cost: 0,
     light: '#FFF1F5',
     dark: '#F472B6',
     border: '#DB2777',
@@ -28,9 +31,26 @@ export const BOARD_THEMES = {
   espai: {
     name: 'Espai Còsmic',
     emoji: '🚀',
+    cost: 0,
     light: '#EEF2FF',
     dark: '#818CF8',
     border: '#4338CA',
+  },
+  ocea: {
+    name: 'Oceà Màgic',
+    emoji: '🐬',
+    cost: 5,
+    light: '#ECFEFF',
+    dark: '#06B6D4',
+    border: '#0E7490',
+  },
+  volca: {
+    name: 'Volcà de Foc',
+    emoji: '🌋',
+    cost: 9,
+    light: '#FFF7ED',
+    dark: '#FB923C',
+    border: '#C2410C',
   },
 };
 
@@ -38,19 +58,19 @@ export class InteractiveBoard {
   constructor(container, options = {}) {
     this.container = container;
     this.theme = options.theme || 'prat';
+    this.showLabels = Boolean(options.showLabels);
     this.onSquareClick = options.onSquareClick || (() => {});
-    this.flipped = false;
     this.state = {
       board: Array.from({ length: 8 }, () => Array(8).fill(null)),
-      selected: null,        // [r, c]
-      legalMoves: [],        // [{ to: [r, c], capture?: ... }]
-      lastMove: null,        // { from: [r,c], to: [r,c] }
-      checkSquare: null,     // [r, c]
-      stars: [],             // [[r, c], ...]
-      obstacles: [],         // [[r, c], ...]
-      highlightSquares: [],  // [{ r, c, color }]
-      hintArrow: null,       // { from: [r, c], to: [r, c] }
-      bounceSquare: null,    // [r, c]
+      selected: null,
+      legalMoves: [],
+      lastMove: null,
+      checkSquare: null,
+      stars: [],
+      obstacles: [],
+      highlightSquares: [],
+      hintArrow: null,
+      bounceSquare: null,
     };
     this.buildDOM();
   }
@@ -79,13 +99,18 @@ export class InteractiveBoard {
       }
     }
 
-    // SVG overlay for hint arrows and magic trails
+    // SVG overlay for hint arrows
     this.arrowSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     this.arrowSvg.setAttribute('viewBox', '0 0 800 800');
     this.arrowSvg.classList.add('board-arrow-overlay');
 
+    // FX layer for smooth piece gliding and capture sparkles
+    this.fxLayer = document.createElement('div');
+    this.fxLayer.className = 'board-fx-layer';
+
     this.wrapper.appendChild(this.grid);
     this.wrapper.appendChild(this.arrowSvg);
+    this.wrapper.appendChild(this.fxLayer);
     this.container.appendChild(this.wrapper);
     this.applyTheme(this.theme);
   }
@@ -98,8 +123,68 @@ export class InteractiveBoard {
     this.wrapper.style.setProperty('--board-border', t.border);
   }
 
+  setShowLabels(val) {
+    this.showLabels = Boolean(val);
+    this.render();
+  }
+
+  spawnCaptureBurst(r, c) {
+    const burst = document.createElement('div');
+    burst.className = 'capture-burst';
+    burst.style.left = `${(c + 0.5) * 12.5}%`;
+    burst.style.top = `${(r + 0.5) * 12.5}%`;
+    const sparks = ['✨', '💥', '⭐', '🌟'];
+    for (let i = 0; i < 6; i++) {
+      const sp = document.createElement('span');
+      sp.className = 'burst-spark';
+      sp.textContent = sparks[i % sparks.length];
+      const ang = (i / 6) * Math.PI * 2;
+      sp.style.setProperty('--tx', `${Math.cos(ang) * 34}px`);
+      sp.style.setProperty('--ty', `${Math.sin(ang) * 34}px`);
+      burst.appendChild(sp);
+    }
+    this.fxLayer.appendChild(burst);
+    setTimeout(() => burst.remove(), 550);
+  }
+
+  animatePieceMove(from, to, piece, isCapture = false) {
+    if (!from || !to || !piece) return;
+    const [fr, fc] = from;
+    const [tr, tc] = to;
+    if (fr === tr && fc === tc) return;
+
+    const destSq = this.squares[tr]?.[tc];
+    const destWrap = destSq?.querySelector('.piece-wrap');
+    if (destWrap) destWrap.style.visibility = 'hidden';
+
+    const ghost = document.createElement('div');
+    ghost.className = `glide-piece${piece.type === 'n' ? ' glide-jump' : ''}`;
+    ghost.style.left = `${fc * 12.5}%`;
+    ghost.style.top = `${fr * 12.5}%`;
+    ghost.innerHTML = getPieceSVG(piece.type, piece.color);
+    this.fxLayer.appendChild(ghost);
+
+    // Force layout before animating to destination
+    void ghost.offsetWidth;
+    ghost.style.left = `${tc * 12.5}%`;
+    ghost.style.top = `${tr * 12.5}%`;
+
+    setTimeout(() => {
+      ghost.remove();
+      if (destWrap) {
+        destWrap.style.visibility = '';
+        destWrap.classList.add('piece-bounce');
+      }
+      if (isCapture) this.spawnCaptureBurst(tr, tc);
+    }, 240);
+  }
+
   render(nextState = {}) {
-    this.state = { ...this.state, ...nextState };
+    const animateMove = nextState.animateMove || null;
+    const cleanNext = { ...nextState };
+    delete cleanNext.animateMove;
+    this.state = { ...this.state, ...cleanNext };
+
     const {
       board,
       selected,
@@ -129,18 +214,13 @@ export class InteractiveBoard {
         const sq = this.squares[r][c];
         const key = `${r},${c}`;
         sq.classList.remove('sq-selected', 'sq-last-from', 'sq-last-to', 'sq-check', 'sq-legal', 'sq-capture');
-        sq.style.boxShadow = '';
 
-        if (selected && selected[0] === r && selected[1] === c) {
-          sq.classList.add('sq-selected');
-        }
+        if (selected && selected[0] === r && selected[1] === c) sq.classList.add('sq-selected');
         if (lastMove) {
           if (lastMove.from[0] === r && lastMove.from[1] === c) sq.classList.add('sq-last-from');
           if (lastMove.to[0] === r && lastMove.to[1] === c) sq.classList.add('sq-last-to');
         }
-        if (checkSquare && checkSquare[0] === r && checkSquare[1] === c) {
-          sq.classList.add('sq-check');
-        }
+        if (checkSquare && checkSquare[0] === r && checkSquare[1] === c) sq.classList.add('sq-check');
 
         const legal = legalMap.get(key);
         const piece = board[r][c];
@@ -153,39 +233,25 @@ export class InteractiveBoard {
         }
 
         let html = '';
-
-        // Coordinates on edges
         if (c === 0) html += `<span class="coord-rank">${RANKS[r]}</span>`;
         if (r === 7) html += `<span class="coord-file">${FILES[c]}</span>`;
+        if (hlMap.has(key)) html += `<span class="sq-custom-hl" style="background:${hlMap.get(key)}"></span>`;
 
-        // Custom highlight glow
-        if (hlMap.has(key)) {
-          html += `<span class="sq-custom-hl" style="background:${hlMap.get(key)}"></span>`;
-        }
-
-        // Legal dot / capture ring
         if (legal) {
-          if (piece || legal.capture || hasStar) {
-            html += `<span class="capture-ring"></span>`;
-          } else {
-            html += `<span class="legal-dot"></span>`;
-          }
+          html += (piece || legal.capture || hasStar)
+            ? `<span class="capture-ring"></span>`
+            : `<span class="legal-dot"></span>`;
         }
 
-        // Star collectible
-        if (hasStar) {
-          html += `<span class="board-star" aria-label="Estrella">⭐</span>`;
-        }
+        if (hasStar) html += `<span class="board-star" aria-label="Estrella">⭐</span>`;
+        if (hasObs) html += `<span class="board-obstacle" aria-label="Obstacle">🌳</span>`;
 
-        // Friendly tree/rock obstacle in mini-games
-        if (hasObs) {
-          html += `<span class="board-obstacle" aria-label="Obstacle">🌳</span>`;
-        }
-
-        // Piece SVG
         if (piece) {
-          const bounceCls = bounceSquare && bounceSquare[0] === r && bounceSquare[1] === c ? ' piece-bounce' : '';
-          html += `<span class="piece-wrap${bounceCls}">${getPieceSVG(piece.type, piece.color)}</span>`;
+          const bounceCls = !animateMove && bounceSquare && bounceSquare[0] === r && bounceSquare[1] === c ? ' piece-bounce' : '';
+          const badge = this.showLabels
+            ? `<span class="piece-letter-badge" style="--plc:${PIECE_INFO[piece.type].color}">${PIECE_INFO[piece.type].letter}</span>`
+            : '';
+          html += `<span class="piece-wrap${bounceCls}">${getPieceSVG(piece.type, piece.color)}${badge}</span>`;
         }
 
         sq.innerHTML = html;
@@ -193,6 +259,10 @@ export class InteractiveBoard {
     }
 
     this.renderArrow(hintArrow);
+
+    if (animateMove) {
+      this.animatePieceMove(animateMove.from, animateMove.to, animateMove.piece, animateMove.capture);
+    }
   }
 
   renderArrow(arrow) {
@@ -207,14 +277,11 @@ export class InteractiveBoard {
     const x2 = tc * 100 + 50;
     const y2 = tr * 100 + 50;
 
-    // Shorten end slightly so arrowhead sits cleanly in square center
     const dx = x2 - x1;
     const dy = y2 - y1;
     const len = Math.hypot(dx, dy) || 1;
-    const ux = dx / len;
-    const uy = dy / len;
-    const ex = x2 - ux * 18;
-    const ey = y2 - uy * 18;
+    const ex = x2 - (dx / len) * 18;
+    const ey = y2 - (dy / len) * 18;
 
     this.arrowSvg.innerHTML = `
       <defs>

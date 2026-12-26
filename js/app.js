@@ -1,16 +1,18 @@
-// Main Application Controller for "Regne dels Escacs"
+// Main Application Controller for "Regne dels Escacs" v3
+// Features: Videos, School, Multi-move Puzzles, AI + 2-Player, Blunder Coach, Profile & Star Shop
 
-import { ChessGame, inBounds } from './chess-engine.js';
+import { ChessGame, inBounds, PIECE_VALUES } from './chess-engine.js';
 import { InteractiveBoard, BOARD_THEMES } from './board-ui.js';
-import { PIECE_INFO, getPieceSVG } from './pieces-svg.js';
+import { PIECE_INFO, PIECE_STYLES, getPieceSVG, setPieceStyle } from './pieces-svg.js';
 import { VIDEO_EPISODES } from './data-videos.js';
 import { LESSONS } from './data-lessons.js';
 import { PUZZLES } from './data-puzzles.js';
 import { AnimatedVideoPlayer } from './video-player.js';
-import { sound } from './audio.js';
+import { sound, MELODIES } from './audio.js';
 import { confetti } from './confetti.js';
 
 const STORAGE_KEY = 'regne_escacs_kids_v1';
+const AVATARS = ['🦁', '🦄', '🐼', '🦊', '🐸', '🐱', '🚀', '🦖'];
 
 const BOTS = [
   {
@@ -55,6 +57,15 @@ const BOTS = [
       'Protegeix sempre el teu Rei!',
     ],
   },
+  {
+    id: '2p',
+    name: '2 Jugadors',
+    emoji: '👨‍👩‍👧',
+    level: 'Família i Amics',
+    color: '#06D6A0',
+    desc: 'Juga amb algú al teu costat al mateix iPhone, iPad o ordinador!',
+    quotes: [],
+  },
 ];
 
 const TROPHIES = [
@@ -65,26 +76,44 @@ const TROPHIES = [
   { id: 't-first-puz', icon: '🧩', title: 'Detectiu d\'Escacs', desc: 'Resol el teu primer repte màgic', check: p => p.puzzlesDone.length >= 1 },
   { id: 't-all-puz', icon: '🧠', title: 'Geni dels Reptes', desc: 'Resol tots els reptes màgics', check: p => p.puzzlesDone.length >= PUZZLES.length },
   { id: 't-first-win', icon: '🏆', title: 'Primer Triomf!', desc: 'Guanya una partida contra un amic', check: p => p.wins >= 1 },
-  { id: 't-stars-15', icon: '👑', title: 'Corona d\'Or', desc: 'Aconsegueix 15 estrelles en total', check: p => countTotalStars(p) >= 15 },
+  { id: 't-stars-20', icon: '👑', title: 'Corona d\'Or', desc: 'Aconsegueix 20 estrelles en total', check: p => countTotalStars(p) >= 20 },
 ];
 
 function loadProgress() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
-      const parsed = JSON.parse(raw);
+      const p = JSON.parse(raw);
       return {
-        videosWatched: parsed.videosWatched || [],
-        lessonsDone: parsed.lessonsDone || {},
-        puzzlesDone: parsed.puzzlesDone || [],
-        wins: parsed.wins || 0,
-        theme: parsed.theme || 'prat',
+        videosWatched: p.videosWatched || [],
+        lessonsDone: p.lessonsDone || {},
+        puzzlesDone: p.puzzlesDone || [],
+        wins: p.wins || 0,
+        theme: p.theme || 'prat',
+        pieceStyle: p.pieceStyle || 'classic',
+        melody: p.melody || 'aventura',
+        showLabels: Boolean(p.showLabels),
+        playerName: p.playerName || 'Campió',
+        avatar: p.avatar || '🦁',
+        unlocked: p.unlocked || ['classic', 'prat', 'castell', 'dolcos', 'espai', 'aventura'],
       };
     }
   } catch {
     // ignore storage errors
   }
-  return { videosWatched: [], lessonsDone: {}, puzzlesDone: [], wins: 0, theme: 'prat' };
+  return {
+    videosWatched: [],
+    lessonsDone: {},
+    puzzlesDone: [],
+    wins: 0,
+    theme: 'prat',
+    pieceStyle: 'classic',
+    melody: 'aventura',
+    showLabels: false,
+    playerName: 'Campió',
+    avatar: '🦁',
+    unlocked: ['classic', 'prat', 'castell', 'dolcos', 'espai', 'aventura'],
+  };
 }
 
 function saveProgress(prog) {
@@ -106,12 +135,18 @@ function countTotalStars(prog) {
 class EscacsKidsApp {
   constructor() {
     this.progress = loadProgress();
+    setPieceStyle(this.progress.pieceStyle);
+    sound.setMelody(this.progress.melody);
+
     this.currentView = 'home';
     this.videoPlayer = null;
+    this.activeBoardUI = null;
     this.activeVideoId = VIDEO_EPISODES[0].id;
     this.activeLessonIdx = 0;
     this.activePuzzleIdx = 0;
+    this.activePuzzleTier = 'tots';
     this.activeBotId = 'pollet';
+    this.activeTrophyTab = 'shop';
 
     this.root = document.getElementById('app-content');
     this.setupNav();
@@ -130,6 +165,18 @@ class EscacsKidsApp {
     const musicBtn = document.getElementById('btn-music');
     const sfxBtn = document.getElementById('btn-sfx');
     const voiceBtn = document.getElementById('btn-voice');
+    const labelsBtn = document.getElementById('btn-labels');
+
+    if (labelsBtn) {
+      labelsBtn.classList.toggle('active', this.progress.showLabels);
+      labelsBtn.addEventListener('click', () => {
+        sound.play('click');
+        this.progress.showLabels = !this.progress.showLabels;
+        saveProgress(this.progress);
+        labelsBtn.classList.toggle('active', this.progress.showLabels);
+        if (this.activeBoardUI) this.activeBoardUI.setShowLabels(this.progress.showLabels);
+      });
+    }
 
     musicBtn.addEventListener('click', () => {
       const on = sound.toggleMusic();
@@ -153,8 +200,10 @@ class EscacsKidsApp {
   updateTopBar() {
     const starEl = document.getElementById('total-stars');
     if (starEl) starEl.textContent = countTotalStars(this.progress);
-    document.querySelectorAll('.nav-tab').forEach(tab => {
-      tab.classList.toggle('active', tab.dataset.nav === this.currentView);
+    document.querySelectorAll('[data-nav]').forEach(tab => {
+      if (tab.classList.contains('nav-tab') || tab.classList.contains('btab')) {
+        tab.classList.toggle('active', tab.dataset.nav === this.currentView);
+      }
     });
   }
 
@@ -163,6 +212,7 @@ class EscacsKidsApp {
       this.videoPlayer.destroy();
       this.videoPlayer = null;
     }
+    this.activeBoardUI = null;
     sound.stopSpeaking();
     this.currentView = view;
     this.updateTopBar();
@@ -185,12 +235,28 @@ class EscacsKidsApp {
     const unlockedTrophies = TROPHIES.filter(t => t.check(this.progress)).length;
 
     this.root.innerHTML = `
+      <section class="profile-bar">
+        <div class="profile-left">
+          <button type="button" class="profile-avatar-btn" id="btn-edit-profile" title="Canvia el teu avatar i nom">
+            ${this.progress.avatar}
+          </button>
+          <div>
+            <div class="profile-greeting">Hola, <strong>${this.escapeHtml(this.progress.playerName)}</strong>! 👋</div>
+            <small>Estil: ${PIECE_STYLES[this.progress.pieceStyle]?.emoji || '👑'} ${PIECE_STYLES[this.progress.pieceStyle]?.name || 'Clàssic'} · ${stars} ⭐ · ${unlockedTrophies}/${TROPHIES.length} 🏆</small>
+          </div>
+        </div>
+        <div class="profile-right">
+          <button type="button" class="chip-btn" id="btn-open-profile">✏️ Perfil</button>
+          <button type="button" class="chip-btn chip-gold" data-go="trophies">🛍️ Botiga</button>
+        </div>
+      </section>
+
       <section class="home-hero">
         <div class="hero-mascot" aria-hidden="true">🐉</div>
         <div class="hero-text">
           <div class="hero-pill">✨ Benvingut al Regne dels Escacs!</div>
           <h1>Aprèn a jugar a escacs jugant!</h1>
-          <p>Descobreix el poder màgic de cada peça amb vídeos animats, recollint estrelles, resolent reptes i jugant contra els nostres amics!</p>
+          <p>Descobreix el poder màgic de cada peça amb 9 vídeos animats, 11 minijocs, 12 reptes, partides contra amics i la Botiga d'Estrelles!</p>
           <div class="hero-actions">
             <button type="button" class="btn-3d btn-pink" data-go="videos">🎬 Mira els Vídeos</button>
             <button type="button" class="btn-3d btn-green" data-go="lessons">🎓 Comença l'Escola</button>
@@ -203,28 +269,28 @@ class EscacsKidsApp {
         <button type="button" class="mode-card card-pink" data-go="videos">
           <div class="mode-icon">🎬</div>
           <h3>Vídeos Animats</h3>
-          <p>7 episodis curts amb animacions i veu en català per entendre cada peça.</p>
+          <p>9 episodis amb animacions i veu en català (incloent l'Enroc i la Forquilla!).</p>
           <span class="mode-progress">${this.progress.videosWatched.length} / ${VIDEO_EPISODES.length} vistos</span>
         </button>
 
         <button type="button" class="mode-card card-green" data-go="lessons">
           <div class="mode-icon">🎓</div>
           <h3>Escola de Peces</h3>
-          <p>Recull estrelles ⭐, salta arbres 🌳 i domina els moviments pas a pas!</p>
+          <p>11 nivells recollint estrelles ⭐, saltant arbres 🌳 i coronant Peons!</p>
           <span class="mode-progress">${Object.keys(this.progress.lessonsDone).length} / ${LESSONS.length} nivells</span>
         </button>
 
         <button type="button" class="mode-card card-orange" data-go="puzzles">
           <div class="mode-icon">🧩</div>
           <h3>Reptes Màgics</h3>
-          <p>Salva el Rei, captura peces i fes el teu primer Escac i Mat en 1!</p>
+          <p>12 reptes: captures, forquilles, Escac i Mat en 1 i en 2 jugades!</p>
           <span class="mode-progress">${this.progress.puzzlesDone.length} / ${PUZZLES.length} resolts</span>
         </button>
 
         <button type="button" class="mode-card card-blue" data-go="play">
           <div class="mode-icon">🤖</div>
-          <h3>Juga contra Amics</h3>
-          <p>Enfronta't al Pollet Piu, la Guineu Llista o el Dragó Savi!</p>
+          <h3>Juga (IA o 2P)</h3>
+          <p>Contra 3 mascotes amb Assistent d'Errors o a 2 jugadors al mateix mòbil!</p>
           <span class="mode-progress">${this.progress.wins} victòries 🏆</span>
         </button>
       </section>
@@ -236,26 +302,29 @@ class EscacsKidsApp {
           ${Object.entries(PIECE_INFO).map(([k, info]) => `
             <button type="button" class="piece-card" data-piece-talk="${k}" style="--pc:${info.color}">
               <div class="piece-card-svg">${getPieceSVG(k, 'w')}</div>
-              <strong>${info.name}</strong>
+              <strong>${info.name} (${info.letter})</strong>
               <span>${info.short}</span>
             </button>
           `).join('')}
         </div>
       </section>
 
-      <section class="theme-picker-bar">
-        <div class="theme-picker-info">
-          <strong>🎨 Tria el color del teu tauler:</strong>
-          <span>Tens ${stars} ⭐ i ${unlockedTrophies}/${TROPHIES.length} 🏆</span>
+      <div class="promo-modal hidden" id="profile-modal">
+        <div class="promo-dialog">
+          <h3>✨ El teu Perfil d'Escacs</h3>
+          <p>Escriu el teu nom i tria la teva mascota preferida!</p>
+          <input type="text" id="profile-name-input" class="profile-input" maxlength="18" value="${this.escapeHtml(this.progress.playerName)}" placeholder="El teu nom..." />
+          <div class="avatar-grid">
+            ${AVATARS.map(av => `
+              <button type="button" class="avatar-pick ${this.progress.avatar === av ? 'active' : ''}" data-av="${av}">${av}</button>
+            `).join('')}
+          </div>
+          <div class="coach-actions" style="justify-content:center; margin-top:16px;">
+            <button type="button" class="btn-3d btn-green" id="btn-save-profile">✅ Guardar</button>
+            <button type="button" class="btn-3d btn-pink" id="btn-close-profile">Tancar</button>
+          </div>
         </div>
-        <div class="theme-buttons">
-          ${Object.entries(BOARD_THEMES).map(([key, t]) => `
-            <button type="button" class="theme-chip ${this.progress.theme === key ? 'active' : ''}" data-theme="${key}">
-              ${t.emoji} ${t.name}
-            </button>
-          `).join('')}
-        </div>
-      </section>
+      </div>
     `;
 
     this.root.querySelectorAll('[data-go]').forEach(el => {
@@ -276,14 +345,34 @@ class EscacsKidsApp {
       });
     });
 
-    this.root.querySelectorAll('[data-theme]').forEach(el => {
-      el.addEventListener('click', () => {
-        sound.play('click');
-        this.progress.theme = el.dataset.theme;
-        saveProgress(this.progress);
-        this.renderHome();
+    const modal = document.getElementById('profile-modal');
+    let chosenAvatar = this.progress.avatar;
+    const openProfile = () => { sound.play('click'); modal.classList.remove('hidden'); };
+    document.getElementById('btn-edit-profile').addEventListener('click', openProfile);
+    document.getElementById('btn-open-profile').addEventListener('click', openProfile);
+    document.getElementById('btn-close-profile').addEventListener('click', () => modal.classList.add('hidden'));
+
+    modal.querySelectorAll('[data-av]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        sound.play('pop');
+        chosenAvatar = btn.dataset.av;
+        modal.querySelectorAll('[data-av]').forEach(b => b.classList.toggle('active', b === btn));
       });
     });
+
+    document.getElementById('btn-save-profile').addEventListener('click', () => {
+      const val = document.getElementById('profile-name-input').value.trim();
+      this.progress.playerName = val || 'Campió';
+      this.progress.avatar = chosenAvatar;
+      saveProgress(this.progress);
+      sound.play('unlock');
+      modal.classList.add('hidden');
+      this.renderHome();
+    });
+  }
+
+  escapeHtml(str) {
+    return String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
   }
 
   // ==================== VIDEOS VIEW ====================
@@ -291,12 +380,12 @@ class EscacsKidsApp {
     this.root.innerHTML = `
       <div class="view-header">
         <h2>🎬 Cinema dels Escacs</h2>
-        <p>Tria un episodi animat per aprendre com es mouen les peces!</p>
+        <p>9 episodis animats per dominar tots els secrets del tauler!</p>
       </div>
       <div class="videos-layout">
         <div class="video-player-col" id="video-player-mount"></div>
         <div class="video-list-col">
-          <h3>Episodis</h3>
+          <h3>Episodis (${this.progress.videosWatched.length}/${VIDEO_EPISODES.length})</h3>
           <div class="episode-list">
             ${VIDEO_EPISODES.map(ep => {
               const watched = this.progress.videosWatched.includes(ep.id);
@@ -352,7 +441,7 @@ class EscacsKidsApp {
     this.root.innerHTML = `
       <div class="view-header">
         <h2>🎓 Escola de Peces</h2>
-        <p>Practica amb minijocs divertits i recull totes les estrelles ⭐!</p>
+        <p>11 minijocs guiats per recollir estrelles ⭐ i dominar cada peça!</p>
       </div>
 
       <div class="level-pills">
@@ -408,7 +497,6 @@ class EscacsKidsApp {
   }
 
   initLessonGame(lesson) {
-    // Build a custom board state for the mini-game
     const board = Array.from({ length: 8 }, () => Array(8).fill(null));
     for (const p of lesson.pieces) {
       board[p.r][p.c] = { type: p.type, color: p.color };
@@ -436,14 +524,9 @@ class EscacsKidsApp {
     };
 
     const updateRemaining = () => {
-      if (lesson.captureAllBlack) {
-        remEl.textContent = `${countBlack()} peces ♟️`;
-      } else {
-        remEl.textContent = `${stars.length} estrelles ⭐`;
-      }
+      remEl.textContent = lesson.captureAllBlack ? `${countBlack()} peces ♟️` : `${stars.length} estrelles ⭐`;
     };
 
-    // Custom move generator that respects tree obstacles & mini-game rules
     const getMiniGameMoves = (r, c) => {
       const p = board[r][c];
       if (!p || p.color !== 'w') return [];
@@ -491,10 +574,7 @@ class EscacsKidsApp {
         if (p.type === 'b' || p.type === 'q') dirs.push([-1,-1],[-1,1],[1,-1],[1,1]);
         for (const [dr, dc] of dirs) {
           let nr = r + dr, nc = c + dc;
-          while (addIfValid(nr, nc)) {
-            nr += dr;
-            nc += dc;
-          }
+          while (addIfValid(nr, nc)) { nr += dr; nc += dc; }
         }
       }
       return moves;
@@ -502,6 +582,7 @@ class EscacsKidsApp {
 
     const ui = new InteractiveBoard(document.getElementById('lesson-board'), {
       theme: this.progress.theme,
+      showLabels: this.progress.showLabels,
       onSquareClick: (r, c) => {
         if (completed) return;
         const clickedMove = legalMoves.find(m => m.to[0] === r && m.to[1] === c);
@@ -513,7 +594,6 @@ class EscacsKidsApp {
           board[r][c] = mover;
           board[fr][fc] = null;
 
-          // Pawn promotion in lesson!
           if (mover.type === 'p' && r === 0) {
             mover.type = 'q';
             sound.play('promote');
@@ -525,7 +605,6 @@ class EscacsKidsApp {
           lastMove = { from: [fr, fc], to: [r, c] };
           hintArrow = null;
 
-          // Check star pickup
           const starIdx = stars.findIndex(([sr, sc]) => sr === r && sc === c);
           if (starIdx !== -1) {
             stars.splice(starIdx, 1);
@@ -542,7 +621,6 @@ class EscacsKidsApp {
           legalMoves = getMiniGameMoves(r, c);
           updateRemaining();
 
-          // Check victory
           const won = lesson.captureAllBlack ? countBlack() === 0 : stars.length === 0;
           if (won) {
             completed = true;
@@ -556,17 +634,17 @@ class EscacsKidsApp {
             sound.play('win');
             confetti.burst(100);
             fbEl.innerHTML = `🎉 <strong>Nivell completat!</strong> Has guanyat ${'⭐'.repeat(earnedStars)}!`;
-            sound.speak(`Molt bé! Has completat el nivell ${lesson.title}!`);
-            if (this.activeLessonIdx < LESSONS.length - 1) {
-              nextBtn.classList.remove('hidden');
-            }
+            sound.speak(`Molt bé ${this.progress.playerName}! Has completat el nivell ${lesson.title}!`);
+            if (this.activeLessonIdx < LESSONS.length - 1) nextBtn.classList.remove('hidden');
           }
 
-          ui.render({ board, selected, legalMoves, lastMove, stars, obstacles, hintArrow, bounceSquare: [r, c] });
+          ui.render({
+            board, selected, legalMoves, lastMove, stars, obstacles, hintArrow,
+            animateMove: { from: [fr, fc], to: [r, c], piece: { ...mover }, capture: Boolean(captured || starIdx !== -1) },
+          });
           return;
         }
 
-        // Select white piece
         if (board[r][c] && board[r][c].color === 'w') {
           sound.play('pickup');
           selected = [r, c];
@@ -578,8 +656,8 @@ class EscacsKidsApp {
         }
       },
     });
+    this.activeBoardUI = ui;
 
-    // Auto-select single white piece for convenience
     if (lesson.pieces.filter(p => p.color === 'w').length === 1) {
       const wp = lesson.pieces.find(p => p.color === 'w');
       selected = [wp.r, wp.c];
@@ -597,7 +675,6 @@ class EscacsKidsApp {
     document.getElementById('btn-lesson-hint').addEventListener('click', () => {
       if (completed) return;
       sound.play('pop');
-      // Find a legal move that grabs a star or black piece, or gets closer to one
       const targets = lesson.captureAllBlack
         ? (() => {
             const arr = [];
@@ -614,10 +691,7 @@ class EscacsKidsApp {
             for (const m of getMiniGameMoves(r, c)) {
               for (const [tr, tc] of targets) {
                 const d = Math.abs(m.to[0] - tr) + Math.abs(m.to[1] - tc);
-                if (d < bestDist) {
-                  bestDist = d;
-                  bestMove = m;
-                }
+                if (d < bestDist) { bestDist = d; bestMove = m; }
               }
             }
           }
@@ -639,21 +713,37 @@ class EscacsKidsApp {
     });
   }
 
-  // ==================== PUZZLES VIEW ====================
+  // ==================== PUZZLES VIEW (SUPPORTS MULTI-MOVE MATE IN 2!) ====================
   renderPuzzles() {
+    const filtered = this.activePuzzleTier === 'tots'
+      ? PUZZLES
+      : PUZZLES.filter(p => p.tier === this.activePuzzleTier);
+
     const puzzle = PUZZLES[this.activePuzzleIdx] || PUZZLES[0];
 
     this.root.innerHTML = `
       <div class="view-header">
         <h2>🧩 Reptes Màgics</h2>
-        <p>Troba la jugada guanyadora en cada repte!</p>
+        <p>12 reptes per entrenar la ment: Fàcil, Mitjà i Escac i Mat en 2!</p>
+      </div>
+
+      <div class="tier-filter">
+        ${[
+          { id: 'tots', label: '✨ Tots (12)' },
+          { id: 'facil', label: '🌟 Fàcil' },
+          { id: 'mitja', label: '🌟🌟 Mitjà' },
+          { id: 'campio', label: '🌟🌟🌟 Campió' },
+        ].map(t => `
+          <button type="button" class="tier-btn ${this.activePuzzleTier === t.id ? 'active' : ''}" data-tier="${t.id}">${t.label}</button>
+        `).join('')}
       </div>
 
       <div class="level-pills">
-        ${PUZZLES.map((p, i) => {
+        ${filtered.map(p => {
+          const globalIdx = PUZZLES.indexOf(p);
           const solved = this.progress.puzzlesDone.includes(p.id);
           return `
-            <button type="button" class="level-pill ${i === this.activePuzzleIdx ? 'active' : ''}" data-puz="${i}" style="--lc:${p.color}">
+            <button type="button" class="level-pill ${globalIdx === this.activePuzzleIdx ? 'active' : ''}" data-puz="${globalIdx}" style="--lc:${p.color}">
               <span>${solved ? '✅' : '🧩'} ${p.title}</span>
               <span class="pill-stars">${p.difficulty}</span>
             </button>
@@ -686,6 +776,18 @@ class EscacsKidsApp {
       </div>
     `;
 
+    this.root.querySelectorAll('[data-tier]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        sound.play('click');
+        this.activePuzzleTier = btn.dataset.tier;
+        const list = this.activePuzzleTier === 'tots' ? PUZZLES : PUZZLES.filter(p => p.tier === this.activePuzzleTier);
+        if (list.length && !list.includes(PUZZLES[this.activePuzzleIdx])) {
+          this.activePuzzleIdx = PUZZLES.indexOf(list[0]);
+        }
+        this.renderPuzzles();
+      });
+    });
+
     this.root.querySelectorAll('[data-puz]').forEach(btn => {
       btn.addEventListener('click', () => {
         sound.play('click');
@@ -695,53 +797,90 @@ class EscacsKidsApp {
     });
 
     const game = new ChessGame(puzzle.fen);
+    const steps = puzzle.steps || (puzzle.solution ? [puzzle.solution] : []);
+    let stepIdx = 0;
     let selected = null;
     let legalMoves = [];
     let hintArrow = null;
     let solved = false;
+    let waitingReply = false;
     let lastMove = null;
 
     const fbEl = document.getElementById('puzzle-feedback');
     const nextBtn = document.getElementById('btn-puz-next');
-
     const getCheckSq = () => (game.inCheck(game.turn) ? game.findKing(game.turn) : null);
 
     const ui = new InteractiveBoard(document.getElementById('puzzle-board'), {
       theme: this.progress.theme,
+      showLabels: this.progress.showLabels,
       onSquareClick: (r, c) => {
-        if (solved) return;
+        if (solved || waitingReply) return;
         const chosen = legalMoves.find(m => m.to[0] === r && m.to[1] === c);
         if (chosen) {
+          const expected = steps[stepIdx];
           const isMatch = puzzle.anyLegalEscape
             ? true
-            : (chosen.from[0] === puzzle.solution.from[0] &&
-               chosen.from[1] === puzzle.solution.from[1] &&
-               chosen.to[0] === puzzle.solution.to[0] &&
-               chosen.to[1] === puzzle.solution.to[1]);
+            : (expected &&
+               chosen.from[0] === expected.from[0] &&
+               chosen.from[1] === expected.from[1] &&
+               chosen.to[0] === expected.to[0] &&
+               chosen.to[1] === expected.to[1]);
 
           if (isMatch) {
+            const mover = { ...game.board[chosen.from[0]][chosen.from[1]] };
             game.makeMove(chosen);
-            solved = true;
+            if (chosen.promotion) mover.type = 'q';
             selected = null;
             legalMoves = [];
             hintArrow = null;
             lastMove = { from: chosen.from, to: chosen.to };
-            if (!this.progress.puzzlesDone.includes(puzzle.id)) {
-              this.progress.puzzlesDone.push(puzzle.id);
-              saveProgress(this.progress);
-              this.updateTopBar();
+
+            const hasMoreSteps = expected && expected.reply && stepIdx < steps.length - 1;
+            if (hasMoreSteps) {
+              sound.play('star');
+              fbEl.textContent = '⭐ Molt bé! Primera jugada perfecta! Ara troba el remat!';
+              ui.render({
+                board: game.board, selected, legalMoves, lastMove, checkSquare: getCheckSq(),
+                animateMove: { from: chosen.from, to: chosen.to, piece: mover, capture: Boolean(chosen.capture) },
+              });
+              waitingReply = true;
+              setTimeout(() => {
+                const rep = expected.reply;
+                const repMoves = game.getLegalMovesFor(rep.from[0], rep.from[1], true);
+                const repMove = repMoves.find(m => m.to[0] === rep.to[0] && m.to[1] === rep.to[1]);
+                if (repMove) {
+                  const repPiece = { ...game.board[repMove.from[0]][repMove.from[1]] };
+                  game.makeMove(repMove);
+                  lastMove = { from: repMove.from, to: repMove.to };
+                  sound.play(repMove.capture ? 'capture' : 'move');
+                  ui.render({
+                    board: game.board, lastMove, checkSquare: getCheckSq(),
+                    animateMove: { from: repMove.from, to: repMove.to, piece: repPiece, capture: Boolean(repMove.capture) },
+                  });
+                }
+                stepIdx++;
+                waitingReply = false;
+              }, 600);
+            } else {
+              solved = true;
+              if (!this.progress.puzzlesDone.includes(puzzle.id)) {
+                this.progress.puzzlesDone.push(puzzle.id);
+                saveProgress(this.progress);
+                this.updateTopBar();
+              }
+              sound.play('win');
+              confetti.burst(100);
+              fbEl.innerHTML = `🎉 <strong>${puzzle.successMsg}</strong>`;
+              sound.speak(puzzle.successMsg);
+              if (this.activePuzzleIdx < PUZZLES.length - 1) nextBtn.classList.remove('hidden');
+              ui.render({
+                board: game.board, selected, legalMoves, lastMove, checkSquare: getCheckSq(),
+                animateMove: { from: chosen.from, to: chosen.to, piece: mover, capture: Boolean(chosen.capture) },
+              });
             }
-            sound.play('win');
-            confetti.burst(100);
-            fbEl.innerHTML = `🎉 <strong>${puzzle.successMsg}</strong>`;
-            sound.speak(puzzle.successMsg);
-            if (this.activePuzzleIdx < PUZZLES.length - 1) {
-              nextBtn.classList.remove('hidden');
-            }
-            ui.render({ board: game.board, selected, legalMoves, lastMove, checkSquare: getCheckSq(), bounceSquare: [r, c] });
           } else {
             sound.play('invalid');
-            fbEl.textContent = '🤔 Quasi! Aquest moviment és legal, però n\'hi ha un de millor! Torna-ho a provar o prem Pista 💡.';
+            fbEl.textContent = '🤔 Quasi! Aquest moviment és legal, però n\'hi ha un de millor! Prova-ho de nou o prem Pista 💡.';
             selected = null;
             legalMoves = [];
             ui.render({ board: game.board, selected, legalMoves, lastMove, checkSquare: getCheckSq(), hintArrow });
@@ -758,14 +897,16 @@ class EscacsKidsApp {
         }
       },
     });
+    this.activeBoardUI = ui;
 
     ui.render({ board: game.board, checkSquare: getCheckSq() });
 
     document.getElementById('btn-puz-hint').addEventListener('click', () => {
-      if (solved) return;
+      if (solved || waitingReply) return;
       sound.play('pop');
-      hintArrow = puzzle.hint;
-      selected = puzzle.hint.from;
+      const curStep = steps[stepIdx] || puzzle.hint;
+      hintArrow = { from: curStep.from, to: curStep.to };
+      selected = curStep.from;
       legalMoves = game.getLegalMovesFor(selected[0], selected[1], true);
       fbEl.textContent = '💡 Mira la fletxa daurada!';
       ui.render({ board: game.board, selected, legalMoves, lastMove, checkSquare: getCheckSq(), hintArrow });
@@ -783,14 +924,15 @@ class EscacsKidsApp {
     });
   }
 
-  // ==================== PLAY VS AI VIEW ====================
+  // ==================== PLAY VIEW (3 AI BOTS + 2-PLAYER + BLUNDER COACH!) ====================
   renderPlay() {
     const bot = BOTS.find(b => b.id === this.activeBotId) || BOTS[0];
+    const is2P = bot.id === '2p';
 
     this.root.innerHTML = `
       <div class="view-header">
         <h2>🤖 Juga una Partida!</h2>
-        <p>Tria el teu rival i demostra tot el que has après!</p>
+        <p>Tria una mascota o juga a <strong>2 Jugadors</strong> amb la família al mateix dispositiu!</p>
       </div>
 
       <div class="bot-selector">
@@ -812,18 +954,27 @@ class EscacsKidsApp {
         <div class="side-column">
           <div class="coach-card" style="--accent:${bot.color}">
             <div class="coach-top">
-              <span class="coach-avatar">${bot.emoji}</span>
+              <span class="coach-avatar" id="play-mascot">${bot.emoji}</span>
               <div>
                 <span class="coach-badge">${bot.level}</span>
                 <h3>${bot.name}</h3>
               </div>
             </div>
-            <div class="turn-banner" id="play-turn">⚪ És el teu torn! (Blanques)</div>
+            <div class="turn-banner" id="play-turn">⚪ Torn de les Blanques!</div>
+
+            <div class="blunder-alert hidden" id="blunder-alert">
+              <div id="blunder-text"></div>
+              <div class="blunder-btns">
+                <button type="button" class="btn-3d btn-orange" id="btn-blunder-undo">↩️ Desfer jugada</button>
+                <button type="button" class="btn-3d btn-blue" id="btn-blunder-keep">▶️ Seguir igualment</button>
+              </div>
+            </div>
+
             <div class="coach-feedback" id="play-bubble">💬 "${bot.desc}"</div>
 
             <div class="captured-box">
-              <div><small>Peces que has capturat:</small><div id="cap-w" class="cap-list">—</div></div>
-              <div><small>Capturades per ${bot.name}:</small><div id="cap-b" class="cap-list">—</div></div>
+              <div><small>Capturades per Blanques:</small><div id="cap-w" class="cap-list">—</div></div>
+              <div><small>Capturades per Negres:</small><div id="cap-b" class="cap-list">—</div></div>
             </div>
 
             <div class="coach-actions">
@@ -837,16 +988,9 @@ class EscacsKidsApp {
 
       <div class="promo-modal hidden" id="promo-modal">
         <div class="promo-dialog">
-          <h3>👑 El teu Peó ha arribat al final!</h3>
+          <h3>👑 El Peó ha arribat al final!</h3>
           <p>En quina peça vols transformar-lo?</p>
-          <div class="promo-choices">
-            ${['q', 'r', 'b', 'n'].map(t => `
-              <button type="button" class="promo-choice" data-promo="${t}">
-                ${getPieceSVG(t, 'w')}
-                <span>${PIECE_INFO[t].name}</span>
-              </button>
-            `).join('')}
-          </div>
+          <div class="promo-choices" id="promo-choices"></div>
         </div>
       </div>
     `;
@@ -865,13 +1009,24 @@ class EscacsKidsApp {
     let lastMove = null;
     let hintArrow = null;
     let aiThinking = false;
+    let waitingBlunderChoice = false;
     let pendingPromoMove = null;
 
     const turnEl = document.getElementById('play-turn');
     const bubbleEl = document.getElementById('play-bubble');
+    const mascotEl = document.getElementById('play-mascot');
+    const blunderAlert = document.getElementById('blunder-alert');
+    const blunderText = document.getElementById('blunder-text');
     const capWEl = document.getElementById('cap-w');
     const capBEl = document.getElementById('cap-b');
     const promoModal = document.getElementById('promo-modal');
+    const promoChoices = document.getElementById('promo-choices');
+
+    const bounceMascot = () => {
+      mascotEl.classList.remove('piece-bounce');
+      void mascotEl.offsetWidth;
+      mascotEl.classList.add('piece-bounce');
+    };
 
     const updateCaptured = () => {
       capWEl.textContent = game.captured.w.length ? game.captured.w.map(t => PIECE_INFO[t].emoji).join(' ') : '—';
@@ -880,7 +1035,7 @@ class EscacsKidsApp {
 
     const getCheckSq = () => (game.inCheck(game.turn) ? game.findKing(game.turn) : null);
 
-    const refreshBoard = (bounceSq = null) => {
+    const refreshBoard = (animateMove = null) => {
       ui.render({
         board: game.board,
         selected,
@@ -888,9 +1043,29 @@ class EscacsKidsApp {
         lastMove,
         checkSquare: getCheckSq(),
         hintArrow,
-        bounceSquare: bounceSq,
+        animateMove,
       });
       updateCaptured();
+    };
+
+    // Detect if the player just left a valuable piece (N, B, R, Q) hanging for free!
+    const detectBlunder = (movedTo) => {
+      const [tr, tc] = movedTo;
+      const movedPiece = game.board[tr][tc];
+      if (!movedPiece || movedPiece.color !== 'w' || movedPiece.type === 'p' || movedPiece.type === 'k') return null;
+
+      const blackMoves = game.getAllLegalMoves('b');
+      const attackers = blackMoves.filter(m => m.to[0] === tr && m.to[1] === tc);
+      if (attackers.length === 0) return null;
+
+      const defended = game.isSquareAttacked(tr, tc, 'w');
+      const minAttackerVal = Math.min(...attackers.map(m => PIECE_VALUES[game.board[m.from[0]][m.from[1]].type]));
+      const myVal = PIECE_VALUES[movedPiece.type];
+
+      if (!defended || minAttackerVal < myVal) {
+        return PIECE_INFO[movedPiece.type].name;
+      }
+      return null;
     };
 
     const checkEnd = () => {
@@ -898,30 +1073,40 @@ class EscacsKidsApp {
       if (st.over) {
         if (st.result === 'checkmate') {
           if (st.winner === 'w') {
-            turnEl.textContent = '🏆 ESCAC I MAT! HAS GUANYAT!';
+            turnEl.textContent = is2P ? '🏆 ESCAC I MAT! GUANYEN LES BLANQUES!' : '🏆 ESCAC I MAT! HAS GUANYAT!';
             turnEl.className = 'turn-banner win';
-            bubbleEl.textContent = `🎉 "${bot.name}: Uau! Has jugat com un autèntic campió!"`;
+            bubbleEl.textContent = is2P
+              ? '🎉 Quina gran partida en equip!'
+              : `🎉 "${bot.name}: Uau! Has jugat com un autèntic campió!"`;
             sound.play('win');
             confetti.burst(130);
-            this.progress.wins++;
-            saveProgress(this.progress);
-            this.updateTopBar();
-            sound.speak('Escac i mat! Has guanyat la partida! Felicitats!');
+            if (!is2P) {
+              this.progress.wins++;
+              saveProgress(this.progress);
+              this.updateTopBar();
+            }
+            sound.speak('Escac i mat! Felicitats!');
           } else {
-            turnEl.textContent = `🏁 ${bot.name} ha fet Escac i Mat!`;
-            turnEl.className = 'turn-banner lose';
-            bubbleEl.textContent = `💛 "${bot.name}: Bona partida! Fem-ne una altra?"`;
-            sound.play('check');
+            turnEl.textContent = is2P ? '🏆 ESCAC I MAT! GUANYEN LES NEGRES!' : `🏁 ${bot.name} ha fet Escac i Mat!`;
+            turnEl.className = is2P ? 'turn-banner win' : 'turn-banner lose';
+            bubbleEl.textContent = is2P
+              ? '🎉 Felicitats a les peces Negres!'
+              : `💛 "${bot.name}: Bona partida! Fem-ne una altra?"`;
+            sound.play(is2P ? 'win' : 'check');
+            if (is2P) confetti.burst(130);
           }
         } else {
           turnEl.textContent = '🤝 Empat (Ofegat)!';
-          bubbleEl.textContent = `😊 "${bot.name}: Hem empatat! Quina partida més igualada!"`;
+          bubbleEl.textContent = '😊 Hem empatat! Quina partida més igualada!';
         }
         return true;
       }
       if (st.inCheck) {
         sound.play('check');
-        turnEl.textContent = game.turn === 'w' ? '⚠️ ESCAC! Protegeix el teu Rei!' : `⚡ Escac a ${bot.name}!`;
+        bounceMascot();
+        turnEl.textContent = game.turn === 'w' ? '⚠️ ESCAC a les Blanques!' : '⚡ ESCAC a les Negres!';
+      } else if (is2P) {
+        turnEl.textContent = game.turn === 'w' ? '⚪ Torn de les Blanques!' : '⚫ Torn de les Negres!';
       } else {
         turnEl.textContent = game.turn === 'w' ? '⚪ És el teu torn! (Blanques)' : `${bot.emoji} ${bot.name} està pensant...`;
       }
@@ -930,49 +1115,103 @@ class EscacsKidsApp {
     };
 
     const doAIMove = () => {
-      if (game.turn !== 'b') return;
+      if (is2P || game.turn !== 'b') return;
       aiThinking = true;
       setTimeout(() => {
         const aiMove = game.chooseAIMove(bot.id);
         aiThinking = false;
-        if (!aiMove) {
-          checkEnd();
-          return;
-        }
+        if (!aiMove) { checkEnd(); return; }
+        const aiPiece = { ...game.board[aiMove.from[0]][aiMove.from[1]] };
         game.makeMove(aiMove);
+        if (aiMove.promotion) aiPiece.type = 'q';
         lastMove = { from: aiMove.from, to: aiMove.to };
         sound.play(aiMove.capture ? 'capture' : 'move');
+        bounceMascot();
         const quote = bot.quotes[Math.floor(Math.random() * bot.quotes.length)];
         bubbleEl.textContent = `💬 "${quote}"`;
-        refreshBoard(aiMove.to);
+        refreshBoard({ from: aiMove.from, to: aiMove.to, piece: aiPiece, capture: Boolean(aiMove.capture) });
         checkEnd();
       }, 550);
     };
 
     const finishPlayerMove = (move, promoType = null) => {
+      const mover = { ...game.board[move.from[0]][move.from[1]] };
       game.makeMove(move, promoType);
+      if (promoType) mover.type = promoType;
       selected = null;
       legalMoves = [];
       hintArrow = null;
       lastMove = { from: move.from, to: move.to };
       if (promoType) sound.play('promote');
       else sound.play(move.capture ? 'capture' : 'move');
-      refreshBoard(move.to);
-      if (!checkEnd()) {
+
+      refreshBoard({ from: move.from, to: move.to, piece: mover, capture: Boolean(move.capture) });
+      if (checkEnd()) return;
+
+      // Smart Blunder Coach in AI mode!
+      if (!is2P && game.turn === 'b') {
+        const blunderPieceName = detectBlunder(move.to);
+        if (blunderPieceName) {
+          waitingBlunderChoice = true;
+          sound.play('warning');
+          blunderText.innerHTML = `🐉 <strong>Assistent d'Errors:</strong> Compte! Si deixes aquí el/la <strong>${blunderPieceName}</strong>, te'l poden capturar! Vols desfer?`;
+          blunderAlert.classList.remove('hidden');
+          return;
+        }
         doAIMove();
       }
     };
 
+    document.getElementById('btn-blunder-undo').addEventListener('click', () => {
+      sound.play('click');
+      blunderAlert.classList.add('hidden');
+      waitingBlunderChoice = false;
+      game.undo();
+      lastMove = null;
+      refreshBoard();
+      checkEnd();
+    });
+
+    document.getElementById('btn-blunder-keep').addEventListener('click', () => {
+      sound.play('click');
+      blunderAlert.classList.add('hidden');
+      waitingBlunderChoice = false;
+      doAIMove();
+    });
+
+    const openPromoModal = (color) => {
+      promoChoices.innerHTML = ['q', 'r', 'b', 'n'].map(t => `
+        <button type="button" class="promo-choice" data-promo="${t}">
+          ${getPieceSVG(t, color)}
+          <span>${PIECE_INFO[t].name}</span>
+        </button>
+      `).join('');
+      promoChoices.querySelectorAll('[data-promo]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const type = btn.dataset.promo;
+          promoModal.classList.add('hidden');
+          if (pendingPromoMove) {
+            const mv = pendingPromoMove;
+            pendingPromoMove = null;
+            finishPlayerMove(mv, type);
+          }
+        });
+      });
+      promoModal.classList.remove('hidden');
+    };
+
     const ui = new InteractiveBoard(document.getElementById('play-board'), {
       theme: this.progress.theme,
+      showLabels: this.progress.showLabels,
       onSquareClick: (r, c) => {
-        if (aiThinking || game.turn !== 'w' || game.getGameStatus().over) return;
+        if (aiThinking || waitingBlunderChoice || game.getGameStatus().over) return;
+        if (!is2P && game.turn !== 'w') return;
 
         const chosen = legalMoves.find(m => m.to[0] === r && m.to[1] === c);
         if (chosen) {
           if (chosen.promotion) {
             pendingPromoMove = chosen;
-            promoModal.classList.remove('hidden');
+            openPromoModal(game.turn);
             return;
           }
           finishPlayerMove(chosen);
@@ -980,7 +1219,7 @@ class EscacsKidsApp {
         }
 
         const p = game.board[r][c];
-        if (p && p.color === 'w') {
+        if (p && p.color === game.turn) {
           sound.play('pickup');
           selected = [r, c];
           legalMoves = game.getLegalMovesFor(r, c, true);
@@ -993,21 +1232,11 @@ class EscacsKidsApp {
         }
       },
     });
-
-    promoModal.querySelectorAll('[data-promo]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const type = btn.dataset.promo;
-        promoModal.classList.add('hidden');
-        if (pendingPromoMove) {
-          const mv = pendingPromoMove;
-          pendingPromoMove = null;
-          finishPlayerMove(mv, type);
-        }
-      });
-    });
+    this.activeBoardUI = ui;
 
     document.getElementById('btn-play-hint').addEventListener('click', () => {
-      if (aiThinking || game.turn !== 'w' || game.getGameStatus().over) return;
+      if (aiThinking || waitingBlunderChoice || game.getGameStatus().over) return;
+      if (!is2P && game.turn !== 'w') return;
       sound.play('pop');
       const best = game.chooseAIMove('guineu');
       if (best) {
@@ -1022,13 +1251,10 @@ class EscacsKidsApp {
     document.getElementById('btn-play-undo').addEventListener('click', () => {
       if (aiThinking) return;
       sound.play('click');
-      // Undo both AI and player move if possible
-      if (game.history.length >= 2) {
-        game.undo();
-        game.undo();
-      } else if (game.history.length === 1) {
-        game.undo();
-      }
+      blunderAlert.classList.add('hidden');
+      waitingBlunderChoice = false;
+      if (!is2P && game.history.length >= 2) { game.undo(); game.undo(); }
+      else if (game.history.length >= 1) game.undo();
       selected = null;
       legalMoves = [];
       lastMove = null;
@@ -1045,31 +1271,174 @@ class EscacsKidsApp {
     refreshBoard();
   }
 
-  // ==================== TROPHIES VIEW ====================
+  // ==================== TROPHIES & STAR SHOP VIEW ====================
   renderTrophies() {
     const stars = countTotalStars(this.progress);
     const unlockedCount = TROPHIES.filter(t => t.check(this.progress)).length;
+    const isUnlocked = (id, cost) => cost === 0 || this.progress.unlocked.includes(id);
 
     this.root.innerHTML = `
       <div class="view-header">
-        <h2>🏆 Àlbum de Trofeus</h2>
-        <p>Has aconseguit <strong>${stars} ⭐ estrelles</strong> i <strong>${unlockedCount} / ${TROPHIES.length} trofeus</strong>!</p>
+        <h2>🏆 Botiga d'Estrelles i Trofeus</h2>
+        <p>Tens <strong>${stars} ⭐ estrelles</strong>! Desbloqueja estils de peces, taulers i música nova sense perdre les teves estrelles!</p>
       </div>
 
-      <div class="trophy-grid">
-        ${TROPHIES.map(t => {
-          const unlocked = t.check(this.progress);
-          return `
-            <div class="trophy-card ${unlocked ? 'unlocked' : 'locked'}">
-              <div class="trophy-icon">${unlocked ? t.icon : '🔒'}</div>
-              <h3>${t.title}</h3>
-              <p>${t.desc}</p>
-              <span class="trophy-tag">${unlocked ? '✨ Desbloquejat!' : 'Encara bloquejat'}</span>
-            </div>
-          `;
-        }).join('')}
+      <div class="tier-filter">
+        <button type="button" class="tier-btn ${this.activeTrophyTab === 'shop' ? 'active' : ''}" data-ttab="shop">🛍️ Botiga d'Estrelles</button>
+        <button type="button" class="tier-btn ${this.activeTrophyTab === 'trophies' ? 'active' : ''}" data-ttab="trophies">🏆 Trofeus (${unlockedCount}/${TROPHIES.length})</button>
       </div>
+
+      ${this.activeTrophyTab === 'shop' ? `
+        <section class="shop-section">
+          <h3>🎭 Estils de Peces</h3>
+          <div class="shop-grid">
+            ${Object.values(PIECE_STYLES).map(st => {
+              const owned = isUnlocked(st.id, st.cost);
+              const equipped = this.progress.pieceStyle === st.id;
+              const canUnlock = !owned && stars >= st.cost;
+              return `
+                <div class="shop-card ${equipped ? 'equipped' : ''}">
+                  <div class="shop-preview">${getPieceSVG('n', 'w', st.id)}${getPieceSVG('q', 'b', st.id)}</div>
+                  <strong>${st.emoji} ${st.name}</strong>
+                  <small>${st.desc}</small>
+                  ${equipped
+                    ? `<span class="shop-badge-on">✅ Equipat</span>`
+                    : owned
+                      ? `<button type="button" class="btn-3d btn-blue" data-equip-piece="${st.id}">Posar-me'l</button>`
+                      : canUnlock
+                        ? `<button type="button" class="btn-3d btn-green" data-unlock-piece="${st.id}">✨ Desbloquejar (${st.cost} ⭐)</button>`
+                        : `<span class="shop-locked">🔒 Necessites ${st.cost} ⭐</span>`
+                  }
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </section>
+
+        <section class="shop-section">
+          <h3>🎨 Colors del Tauler</h3>
+          <div class="shop-grid">
+            ${Object.entries(BOARD_THEMES).map(([id, t]) => {
+              const owned = isUnlocked(id, t.cost);
+              const equipped = this.progress.theme === id;
+              const canUnlock = !owned && stars >= t.cost;
+              return `
+                <div class="shop-card ${equipped ? 'equipped' : ''}">
+                  <div class="board-swatch" style="--sw-l:${t.light}; --sw-d:${t.dark}; --sw-b:${t.border}">
+                    <span></span><span></span><span></span><span></span>
+                  </div>
+                  <strong>${t.emoji} ${t.name}</strong>
+                  ${equipped
+                    ? `<span class="shop-badge-on">✅ Actiu</span>`
+                    : owned
+                      ? `<button type="button" class="btn-3d btn-blue" data-equip-theme="${id}">Triar tauler</button>`
+                      : canUnlock
+                        ? `<button type="button" class="btn-3d btn-green" data-unlock-theme="${id}">✨ Desbloquejar (${t.cost} ⭐)</button>`
+                        : `<span class="shop-locked">🔒 Necessites ${t.cost} ⭐</span>`
+                  }
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </section>
+
+        <section class="shop-section">
+          <h3>🎵 Melodies Musicals</h3>
+          <div class="shop-grid">
+            ${Object.values(MELODIES).map(m => {
+              const owned = isUnlocked(m.id, m.cost);
+              const equipped = this.progress.melody === m.id;
+              const canUnlock = !owned && stars >= m.cost;
+              return `
+                <div class="shop-card ${equipped ? 'equipped' : ''}">
+                  <div class="trophy-icon">${m.emoji}</div>
+                  <strong>${m.name}</strong>
+                  ${equipped
+                    ? `<span class="shop-badge-on">🎵 Seleccionada</span>`
+                    : owned
+                      ? `<button type="button" class="btn-3d btn-pink" data-equip-melody="${m.id}">Escoltar</button>`
+                      : canUnlock
+                        ? `<button type="button" class="btn-3d btn-green" data-unlock-melody="${m.id}">✨ Desbloquejar (${m.cost} ⭐)</button>`
+                        : `<span class="shop-locked">🔒 Necessites ${m.cost} ⭐</span>`
+                  }
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </section>
+      ` : `
+        <div class="trophy-grid">
+          ${TROPHIES.map(t => {
+            const unlocked = t.check(this.progress);
+            return `
+              <div class="trophy-card ${unlocked ? 'unlocked' : 'locked'}">
+                <div class="trophy-icon">${unlocked ? t.icon : '🔒'}</div>
+                <h3>${t.title}</h3>
+                <p>${t.desc}</p>
+                <span class="trophy-tag">${unlocked ? '✨ Desbloquejat!' : 'Encara bloquejat'}</span>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `}
     `;
+
+    this.root.querySelectorAll('[data-ttab]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        sound.play('click');
+        this.activeTrophyTab = btn.dataset.ttab;
+        this.renderTrophies();
+      });
+    });
+
+    const unlockAndApply = (id, field) => {
+      if (!this.progress.unlocked.includes(id)) this.progress.unlocked.push(id);
+      this.progress[field] = id;
+      saveProgress(this.progress);
+      if (field === 'pieceStyle') setPieceStyle(id);
+      if (field === 'melody') {
+        sound.setMelody(id);
+        if (!sound.musicEnabled) {
+          sound.startMusic();
+          const mb = document.getElementById('btn-music');
+          if (mb) { mb.classList.add('active'); mb.innerHTML = '🎵 <span>Música ON</span>'; }
+        }
+      }
+      sound.play('unlock');
+      confetti.burst(70);
+      this.renderTrophies();
+    };
+
+    this.root.querySelectorAll('[data-equip-piece]').forEach(b => b.addEventListener('click', () => {
+      this.progress.pieceStyle = b.dataset.equipPiece;
+      setPieceStyle(this.progress.pieceStyle);
+      saveProgress(this.progress);
+      sound.play('pop');
+      this.renderTrophies();
+    }));
+    this.root.querySelectorAll('[data-unlock-piece]').forEach(b => b.addEventListener('click', () => unlockAndApply(b.dataset.unlockPiece, 'pieceStyle')));
+
+    this.root.querySelectorAll('[data-equip-theme]').forEach(b => b.addEventListener('click', () => {
+      this.progress.theme = b.dataset.equipTheme;
+      saveProgress(this.progress);
+      sound.play('pop');
+      this.renderTrophies();
+    }));
+    this.root.querySelectorAll('[data-unlock-theme]').forEach(b => b.addEventListener('click', () => unlockAndApply(b.dataset.unlockTheme, 'theme')));
+
+    this.root.querySelectorAll('[data-equip-melody]').forEach(b => b.addEventListener('click', () => {
+      this.progress.melody = b.dataset.equipMelody;
+      sound.setMelody(this.progress.melody);
+      if (!sound.musicEnabled) {
+        sound.startMusic();
+        const mb = document.getElementById('btn-music');
+        if (mb) { mb.classList.add('active'); mb.innerHTML = '🎵 <span>Música ON</span>'; }
+      }
+      saveProgress(this.progress);
+      sound.play('pop');
+      this.renderTrophies();
+    }));
+    this.root.querySelectorAll('[data-unlock-melody]').forEach(b => b.addEventListener('click', () => unlockAndApply(b.dataset.unlockMelody, 'melody')));
   }
 }
 

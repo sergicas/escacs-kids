@@ -1,4 +1,64 @@
-// Web Audio API playful music & sound effects + Catalan voice narration
+// Web Audio API playful music (3 melodies) & sound effects + Catalan voice narration
+
+export const MELODIES = {
+  aventura: {
+    id: 'aventura',
+    name: 'Aventura Alegre',
+    emoji: '🎵',
+    cost: 0,
+    stepMs: 310,
+    melody: [
+      523.25, 659.25, 783.99, 659.25, 880.00, 783.99, 659.25, 587.33,
+      523.25, 587.33, 659.25, 783.99, 659.25, 0,      587.33, 0,
+      523.25, 659.25, 783.99, 1046.5, 880.00, 783.99, 659.25, 523.25,
+      587.33, 659.25, 587.33, 493.88, 523.25, 0,      392.00, 0,
+    ],
+    bass: [
+      261.63, 0, 196.00, 0, 220.00, 0, 196.00, 0,
+      174.61, 0, 261.63, 0, 196.00, 0, 196.00, 0,
+      261.63, 0, 196.00, 0, 220.00, 0, 174.61, 0,
+      196.00, 0, 246.94, 0, 261.63, 0, 196.00, 0,
+    ],
+  },
+  castell: {
+    id: 'castell',
+    name: 'Castell Màgic',
+    emoji: '🏰',
+    cost: 3,
+    stepMs: 360,
+    melody: [
+      392.00, 493.88, 587.33, 783.99, 739.99, 587.33, 493.88, 0,
+      440.00, 523.25, 659.25, 783.99, 659.25, 587.33, 0,      0,
+      392.00, 493.88, 587.33, 880.00, 783.99, 659.25, 587.33, 493.88,
+      523.25, 493.88, 440.00, 392.00, 392.00, 0,      0,      0,
+    ],
+    bass: [
+      196.00, 0, 0, 196.00, 246.94, 0, 0, 0,
+      220.00, 0, 0, 220.00, 261.63, 0, 0, 0,
+      196.00, 0, 0, 246.94, 261.63, 0, 0, 196.00,
+      220.00, 0, 146.83, 0, 196.00, 0, 0, 0,
+    ],
+  },
+  espai: {
+    id: 'espai',
+    name: 'Galàxia Feliç',
+    emoji: '🚀',
+    cost: 6,
+    stepMs: 260,
+    melody: [
+      349.23, 440.00, 523.25, 698.46, 659.25, 523.25, 440.00, 523.25,
+      392.00, 493.88, 587.33, 783.99, 698.46, 587.33, 0,      0,
+      440.00, 523.25, 698.46, 880.00, 783.99, 698.46, 587.33, 523.25,
+      587.33, 523.25, 440.00, 392.00, 349.23, 0,      0,      0,
+    ],
+    bass: [
+      174.61, 0, 220.00, 0, 174.61, 0, 261.63, 0,
+      196.00, 0, 246.94, 0, 196.00, 0, 293.66, 0,
+      220.00, 0, 261.63, 0, 233.08, 0, 196.00, 0,
+      261.63, 0, 196.00, 0, 174.61, 0, 0, 0,
+    ],
+  },
+};
 
 class SoundEngine {
   constructor() {
@@ -6,6 +66,7 @@ class SoundEngine {
     this.sfxEnabled = true;
     this.musicEnabled = false;
     this.voiceEnabled = true;
+    this.currentMelodyId = 'aventura';
     this.musicTimer = null;
     this.musicStep = 0;
     this.masterGain = null;
@@ -78,10 +139,19 @@ class SoundEngine {
         this.playNote(220, 0.12, 'sawtooth', 0.12);
         this.playNote(185, 0.16, 'sawtooth', 0.12, 0.09);
         break;
+      case 'warning':
+        this.playNote(587.33, 0.1, 'triangle', 0.24, 0);
+        this.playNote(440.00, 0.16, 'triangle', 0.24, 0.11);
+        break;
       case 'star':
         this.playNote(659.25, 0.1, 'sine', 0.25, 0);
         this.playNote(783.99, 0.1, 'sine', 0.25, 0.07);
         this.playNote(1046.5, 0.22, 'triangle', 0.28, 0.14);
+        break;
+      case 'unlock':
+        [523.25, 659.25, 783.99, 1046.5].forEach((n, i) => {
+          this.playNote(n, 0.16, 'sine', 0.26, i * 0.065);
+        });
         break;
       case 'check':
         this.playNote(880, 0.12, 'triangle', 0.28, 0);
@@ -110,39 +180,28 @@ class SoundEngine {
     }
   }
 
+  setMelody(melodyId) {
+    if (!MELODIES[melodyId]) return;
+    this.currentMelodyId = melodyId;
+    if (this.musicEnabled) {
+      this.stopMusic();
+      this.startMusic();
+    }
+  }
+
   startMusic() {
     if (this.musicTimer) return;
     this.ensureContext();
     this.musicEnabled = true;
 
-    // Cheerful, gentle marimba-like kids adventure melody in C major
-    const melody = [
-      523.25, 659.25, 783.99, 659.25,
-      880.00, 783.99, 659.25, 587.33,
-      523.25, 587.33, 659.25, 783.99,
-      659.25, 0,      587.33, 0,
-      523.25, 659.25, 783.99, 1046.5,
-      880.00, 783.99, 659.25, 523.25,
-      587.33, 659.25, 587.33, 493.88,
-      523.25, 0,      392.00, 0
-    ];
-    const bass = [
-      261.63, 0, 196.00, 0,
-      220.00, 0, 196.00, 0,
-      174.61, 0, 261.63, 0,
-      196.00, 0, 196.00, 0,
-      261.63, 0, 196.00, 0,
-      220.00, 0, 174.61, 0,
-      196.00, 0, 246.94, 0,
-      261.63, 0, 196.00, 0
-    ];
+    const track = MELODIES[this.currentMelodyId] || MELODIES.aventura;
+    this.musicStep = 0;
 
-    const stepMs = 310;
     const tick = () => {
       if (!this.musicEnabled) return;
-      const idx = this.musicStep % melody.length;
-      const m = melody[idx];
-      const b = bass[idx];
+      const idx = this.musicStep % track.melody.length;
+      const m = track.melody[idx];
+      const b = track.bass[idx];
       if (m > 0) {
         this.playNote(m, 0.24, 'sine', 0.34, 0, this.musicGain);
         this.playNote(m * 2, 0.1, 'triangle', 0.08, 0, this.musicGain);
@@ -154,7 +213,7 @@ class SoundEngine {
     };
 
     tick();
-    this.musicTimer = setInterval(tick, stepMs);
+    this.musicTimer = setInterval(tick, track.stepMs);
   }
 
   stopMusic() {
@@ -166,11 +225,8 @@ class SoundEngine {
   }
 
   toggleMusic() {
-    if (this.musicEnabled) {
-      this.stopMusic();
-    } else {
-      this.startMusic();
-    }
+    if (this.musicEnabled) this.stopMusic();
+    else this.startMusic();
     return this.musicEnabled;
   }
 
