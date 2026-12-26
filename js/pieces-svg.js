@@ -1,100 +1,145 @@
-// Cute, expressive storybook-style SVG chess pieces for kids
+// Unmistakable, high-contrast, kid-friendly SVG chess pieces
+// Distinct classic Staunton-inspired silhouettes + color-coded piece accents
 
 export const PIECE_INFO = {
-  p: { name: 'Peó', emoji: '♟️', color: '#06D6A0', short: 'Avança pas a pas i captura en diagonal!' },
-  r: { name: 'Torre', emoji: '♜', color: '#4CC9F0', short: 'Corre en línia recta com un coet!' },
-  n: { name: 'Cavall', emoji: '♞', color: '#FF9F1C', short: 'Salta en forma de L per sobre de tothom!' },
-  b: { name: 'Alfil', emoji: '♝', color: '#9B5DE5', short: 'Llisca en diagonal pel seu color preferit!' },
-  q: { name: 'Reina', emoji: '♛', color: '#FF5E7E', short: 'La més poderosa: recta i en diagonal!' },
-  k: { name: 'Rei', emoji: '♚', color: '#FFD166', short: 'Fa 1 pas a qualsevol costat. Protegeix-lo!' },
+  p: { name: 'Peó', letter: 'P', emoji: '♟️', color: '#10B981', short: 'Avança pas a pas i captura en diagonal!' },
+  r: { name: 'Torre', letter: 'T', emoji: '♜', color: '#3B82F6', short: 'Corre en línia recta com un coet!' },
+  n: { name: 'Cavall', letter: 'C', emoji: '♞', color: '#F97316', short: 'Salta en forma de L per sobre de tothom!' },
+  b: { name: 'Alfil', letter: 'A', emoji: '♝', color: '#8B5CF6', short: 'Llisca en diagonal pel seu color preferit!' },
+  q: { name: 'Reina', letter: 'R', emoji: '♛', color: '#EC4899', short: 'La més poderosa: recta i en diagonal!' },
+  k: { name: 'Rei', letter: 'K', emoji: '♚', color: '#EAB308', short: 'Fa 1 pas a qualsevol costat. Protegeix-lo!' },
 };
 
 export function getPieceSVG(type, color = 'w') {
   const isW = color === 'w';
-  const fill = isW ? '#FFFDF5' : '#3B3363';
-  const shade = isW ? '#FDE68A' : '#261F47';
-  const stroke = isW ? '#3B2F63' : '#191433';
-  const accent = isW ? '#FF9F1C' : '#F472B6';
-  const cheek = isW ? '#FDA4AF' : '#C084FC';
-  const eyeFill = isW ? '#261F47' : '#FFFFFF';
-  const eyeSpark = isW ? '#FFFFFF' : '#38BDF8';
+  // High-contrast white vs dark-charcoal bodies with crisp outer rim so pieces pop on any square
+  const body = isW ? '#FFFFFF' : '#1E2436';
+  const bodyShade = isW ? '#E2E8F0' : '#334155';
+  const stroke = isW ? '#1E293B' : '#0F172A';
+  const rim = isW ? 'none' : '#CBD5E1';
+  const detailStroke = isW ? '#1E293B' : '#F8FAFC';
 
-  const face = (y = 52, scale = 1) => `
-    <g transform="translate(50 ${y}) scale(${scale})">
-      <circle cx="-10" cy="0" r="4.2" fill="${eyeFill}"/>
-      <circle cx="10" cy="0" r="4.2" fill="${eyeFill}"/>
-      <circle cx="-11.3" cy="-1.5" r="1.5" fill="${eyeSpark}"/>
-      <circle cx="8.7" cy="-1.5" r="1.5" fill="${eyeSpark}"/>
-      <ellipse cx="-16" cy="5" rx="3.5" ry="2" fill="${cheek}" opacity="0.75"/>
-      <ellipse cx="16" cy="5" rx="3.5" ry="2" fill="${cheek}" opacity="0.75"/>
-      <path d="M -5 5 Q 0 11 5 5" fill="none" stroke="${eyeFill}" stroke-width="2.6" stroke-linecap="round"/>
-    </g>
-  `;
+  // Piece-specific accent colors (help kids tell pieces apart immediately!)
+  const accents = {
+    p: isW ? '#10B981' : '#34D399', // Green
+    r: isW ? '#3B82F6' : '#60A5FA', // Blue
+    n: isW ? '#F97316' : '#FB923C', // Orange
+    b: isW ? '#8B5CF6' : '#C084FC', // Purple
+    q: isW ? '#EC4899' : '#F472B6', // Pink
+    k: isW ? '#EAB308' : '#FACC15', // Gold
+  };
+  const acc = accents[type] || '#F59E0B';
+
+  const cls = `chess-piece-svg ${isW ? 'piece-w' : 'piece-b'}`;
 
   switch (type) {
+    // PAWN: Clearly smaller & compact, round head + green collar
     case 'p':
-      return `<svg viewBox="0 0 100 100" class="chess-piece-svg" aria-label="Peó">
-        <ellipse cx="50" cy="87" rx="28" ry="6" fill="rgba(0,0,0,0.16)"/>
-        <path d="M 26 83 Q 26 70 37 64 L 63 64 Q 74 70 74 83 Z" fill="${shade}" stroke="${stroke}" stroke-width="4" stroke-linejoin="round"/>
-        <path d="M 32 76 Q 34 55 50 55 Q 66 55 68 76 Z" fill="${fill}" stroke="${stroke}" stroke-width="4"/>
-        <circle cx="50" cy="38" r="20" fill="${fill}" stroke="${stroke}" stroke-width="4"/>
-        <path d="M 38 22 Q 50 14 62 22" fill="none" stroke="${accent}" stroke-width="4.5" stroke-linecap="round"/>
-        ${face(38, 0.85)}
+      return `<svg viewBox="0 0 100 100" class="${cls}" aria-label="Peó">
+        <g>
+          <rect x="27" y="80" width="46" height="10" rx="5" fill="${bodyShade}" stroke="${stroke}" stroke-width="4.5"/>
+          <path d="M 33 80 C 35 66 40 58 43 52 L 57 52 C 60 58 65 66 67 80 Z" fill="${body}" stroke="${stroke}" stroke-width="4.5" stroke-linejoin="round"/>
+          <rect x="35" y="47" width="30" height="8" rx="4" fill="${acc}" stroke="${stroke}" stroke-width="3.5"/>
+          <circle cx="50" cy="34" r="14.5" fill="${body}" stroke="${stroke}" stroke-width="4.5"/>
+          <!-- Cute subtle eyes -->
+          <circle cx="45" cy="34" r="2.2" fill="${detailStroke}"/>
+          <circle cx="55" cy="34" r="2.2" fill="${detailStroke}"/>
+          <path d="M 47 39 Q 50 42 53 39" fill="none" stroke="${detailStroke}" stroke-width="2" stroke-linecap="round"/>
+        </g>
       </svg>`;
 
+    // ROOK: Wide, flat-top castle tower with 3 chunky battlements + blue band + castle door
     case 'r':
-      return `<svg viewBox="0 0 100 100" class="chess-piece-svg" aria-label="Torre">
-        <ellipse cx="50" cy="88" rx="31" ry="6" fill="rgba(0,0,0,0.16)"/>
-        <rect x="23" y="75" width="54" height="10" rx="5" fill="${shade}" stroke="${stroke}" stroke-width="4"/>
-        <path d="M 30 75 L 34 38 L 66 38 L 70 75 Z" fill="${fill}" stroke="${stroke}" stroke-width="4" stroke-linejoin="round"/>
-        <path d="M 25 38 L 25 18 L 37 18 L 37 26 L 45 26 L 45 18 L 55 18 L 55 26 L 63 26 L 63 18 L 75 18 L 75 38 Z" fill="${fill}" stroke="${stroke}" stroke-width="4" stroke-linejoin="round"/>
-        <rect x="33" y="34" width="34" height="6" rx="3" fill="${accent}"/>
-        ${face(55, 0.9)}
+      return `<svg viewBox="0 0 100 100" class="${cls}" aria-label="Torre">
+        <g>
+          <rect x="19" y="80" width="62" height="10" rx="4" fill="${bodyShade}" stroke="${stroke}" stroke-width="4.5"/>
+          <path d="M 27 80 L 30 37 L 70 37 L 73 80 Z" fill="${body}" stroke="${stroke}" stroke-width="4.5" stroke-linejoin="round"/>
+          <!-- Castle battlements (unmistakable flat crenellated top!) -->
+          <path d="M 21 37 L 21 14 L 34 14 L 34 24 L 43 24 L 43 14 L 57 14 L 57 24 L 66 24 L 66 14 L 79 14 L 79 37 Z" fill="${body}" stroke="${stroke}" stroke-width="4.5" stroke-linejoin="round"/>
+          <rect x="26" y="33" width="48" height="8" rx="3" fill="${acc}" stroke="${stroke}" stroke-width="3.5"/>
+          <!-- Castle archway door -->
+          <path d="M 41 80 L 41 62 A 9 9 0 0 1 59 62 L 59 80 Z" fill="${acc}" stroke="${stroke}" stroke-width="3.5"/>
+          <!-- Brick detail -->
+          <line x1="34" y1="49" x2="46" y2="49" stroke="${detailStroke}" stroke-width="2.5" stroke-linecap="round" opacity="0.5"/>
+          <line x1="55" y1="49" x2="66" y2="49" stroke="${detailStroke}" stroke-width="2.5" stroke-linecap="round" opacity="0.5"/>
+        </g>
       </svg>`;
 
+    // KNIGHT: Unmistakable horse head silhouette facing right with spiky orange mane & pointed ears
     case 'n':
-      return `<svg viewBox="0 0 100 100" class="chess-piece-svg" aria-label="Cavall">
-        <ellipse cx="50" cy="88" rx="31" ry="6" fill="rgba(0,0,0,0.16)"/>
-        <rect x="23" y="75" width="54" height="10" rx="5" fill="${shade}" stroke="${stroke}" stroke-width="4"/>
-        <path d="M 30 75 C 28 56 32 42 40 34 C 36 25 41 16 48 16 C 53 16 57 20 59 24 C 71 27 77 37 76 47 C 75 54 67 57 59 55 C 58 63 64 68 70 75 Z" fill="${fill}" stroke="${stroke}" stroke-width="4" stroke-linejoin="round"/>
-        <path d="M 41 24 C 33 32 30 44 33 56" fill="none" stroke="${accent}" stroke-width="5" stroke-linecap="round"/>
-        <circle cx="56" cy="36" r="4.2" fill="${eyeFill}"/>
-        <circle cx="54.8" cy="34.7" r="1.5" fill="${eyeSpark}"/>
-        <ellipse cx="63" cy="43" rx="3.5" ry="2" fill="${cheek}" opacity="0.8"/>
-        <path d="M 62 48 Q 67 51 71 47" fill="none" stroke="${eyeFill}" stroke-width="2.5" stroke-linecap="round"/>
+      return `<svg viewBox="0 0 100 100" class="${cls}" aria-label="Cavall">
+        <g>
+          <rect x="19" y="80" width="62" height="10" rx="5" fill="${bodyShade}" stroke="${stroke}" stroke-width="4.5"/>
+          <!-- Flowing orange mane along back of neck -->
+          <path d="M 38 18 C 22 28 17 48 22 72 L 36 72 C 33 54 36 38 45 25 Z" fill="${acc}" stroke="${stroke}" stroke-width="4" stroke-linejoin="round"/>
+          <!-- Classic horse head & arched neck -->
+          <path d="M 27 80 C 26 60 30 43 38 30 L 37 13 L 49 21 C 57 19 66 23 73 31 L 83 45 C 86 50 82 57 75 58 L 62 56 C 58 63 63 72 72 80 Z" fill="${body}" stroke="${stroke}" stroke-width="4.5" stroke-linejoin="round"/>
+          <!-- Eye & nostril -->
+          <circle cx="58" cy="34" r="3.6" fill="${detailStroke}"/>
+          <circle cx="74" cy="48" r="2.2" fill="${detailStroke}"/>
+          <path d="M 65 51 Q 71 53 76 50" fill="none" stroke="${detailStroke}" stroke-width="2.4" stroke-linecap="round"/>
+          <!-- Rein accent -->
+          <path d="M 32 72 L 68 72" stroke="${acc}" stroke-width="4.5" stroke-linecap="round"/>
+        </g>
       </svg>`;
 
+    // BISHOP: Tall slim pointed mitre hat with big diagonal sash/notch & purple top gem
     case 'b':
-      return `<svg viewBox="0 0 100 100" class="chess-piece-svg" aria-label="Alfil">
-        <ellipse cx="50" cy="88" rx="30" ry="6" fill="rgba(0,0,0,0.16)"/>
-        <rect x="24" y="75" width="52" height="10" rx="5" fill="${shade}" stroke="${stroke}" stroke-width="4"/>
-        <path d="M 32 75 C 29 53 33 31 50 20 C 67 31 71 53 68 75 Z" fill="${fill}" stroke="${stroke}" stroke-width="4" stroke-linejoin="round"/>
-        <circle cx="50" cy="15" r="7" fill="${accent}" stroke="${stroke}" stroke-width="3.5"/>
-        <path d="M 43 32 L 57 44" stroke="${accent}" stroke-width="4" stroke-linecap="round"/>
-        ${face(54, 0.85)}
+      return `<svg viewBox="0 0 100 100" class="${cls}" aria-label="Alfil">
+        <g>
+          <rect x="21" y="80" width="58" height="10" rx="5" fill="${bodyShade}" stroke="${stroke}" stroke-width="4.5"/>
+          <!-- Slim hourglass lower body -->
+          <path d="M 30 80 C 33 65 39 58 41 53 L 59 53 C 61 58 67 65 70 80 Z" fill="${body}" stroke="${stroke}" stroke-width="4.5" stroke-linejoin="round"/>
+          <!-- Pointed teardrop mitre head -->
+          <path d="M 50 18 C 31 28 29 49 38 56 L 62 56 C 71 49 69 28 50 18 Z" fill="${body}" stroke="${stroke}" stroke-width="4.5" stroke-linejoin="round"/>
+          <!-- Iconic diagonal bishop slit/sash -->
+          <path d="M 41 31 L 60 47" stroke="${acc}" stroke-width="6.5" stroke-linecap="round"/>
+          <path d="M 41 31 L 60 47" stroke="${stroke}" stroke-width="2" stroke-linecap="round"/>
+          <!-- Collar band -->
+          <rect x="34" y="53" width="32" height="7" rx="3.5" fill="${acc}" stroke="${stroke}" stroke-width="3.5"/>
+          <!-- Top gem orb -->
+          <circle cx="50" cy="13" r="7.5" fill="${acc}" stroke="${stroke}" stroke-width="4"/>
+        </g>
       </svg>`;
 
+    // QUEEN: Wide 5-point royal tiara crown with pink jewels on every spike!
     case 'q':
-      return `<svg viewBox="0 0 100 100" class="chess-piece-svg" aria-label="Reina">
-        <ellipse cx="50" cy="88" rx="32" ry="6" fill="rgba(0,0,0,0.16)"/>
-        <rect x="22" y="75" width="56" height="10" rx="5" fill="${shade}" stroke="${stroke}" stroke-width="4"/>
-        <path d="M 28 75 L 22 33 L 38 46 L 50 24 L 62 46 L 78 33 L 72 75 Z" fill="${fill}" stroke="${stroke}" stroke-width="4" stroke-linejoin="round"/>
-        <circle cx="22" cy="27" r="5.5" fill="${accent}" stroke="${stroke}" stroke-width="3"/>
-        <circle cx="50" cy="18" r="6.5" fill="#FFD166" stroke="${stroke}" stroke-width="3"/>
-        <circle cx="78" cy="27" r="5.5" fill="${accent}" stroke="${stroke}" stroke-width="3"/>
-        <rect x="30" y="67" width="40" height="6" rx="3" fill="${accent}"/>
-        ${face(55, 0.88)}
+      return `<svg viewBox="0 0 100 100" class="${cls}" aria-label="Reina">
+        <g>
+          <rect x="17" y="80" width="66" height="10" rx="5" fill="${bodyShade}" stroke="${stroke}" stroke-width="4.5"/>
+          <!-- 5-pointed royal crown body -->
+          <path d="M 24 80 L 14 31 L 33 50 L 38 22 L 50 47 L 62 22 L 67 50 L 86 31 L 76 80 Z" fill="${body}" stroke="${stroke}" stroke-width="4.5" stroke-linejoin="round"/>
+          <!-- Crown jewels on tips -->
+          <circle cx="14" cy="27" r="6" fill="${acc}" stroke="${stroke}" stroke-width="3.5"/>
+          <circle cx="38" cy="18" r="6.5" fill="${acc}" stroke="${stroke}" stroke-width="3.5"/>
+          <circle cx="62" cy="18" r="6.5" fill="${acc}" stroke="${stroke}" stroke-width="3.5"/>
+          <circle cx="86" cy="27" r="6" fill="${acc}" stroke="${stroke}" stroke-width="3.5"/>
+          <!-- Center diamond -->
+          <polygon points="50,51 57,60 50,69 43,60" fill="${acc}" stroke="${stroke}" stroke-width="3"/>
+          <!-- Royal sash -->
+          <rect x="25" y="71" width="50" height="8" rx="4" fill="${acc}" stroke="${stroke}" stroke-width="3.5"/>
+        </g>
       </svg>`;
 
+    // KING: Tallest piece with a HUGE bold golden cross on top of a wide regal rounded crown!
     case 'k':
-      return `<svg viewBox="0 0 100 100" class="chess-piece-svg" aria-label="Rei">
-        <ellipse cx="50" cy="88" rx="32" ry="6" fill="rgba(0,0,0,0.16)"/>
-        <rect x="22" y="75" width="56" height="10" rx="5" fill="${shade}" stroke="${stroke}" stroke-width="4"/>
-        <path d="M 28 75 C 22 50 27 32 50 32 C 73 32 78 50 72 75 Z" fill="${fill}" stroke="${stroke}" stroke-width="4" stroke-linejoin="round"/>
-        <path d="M 50 10 L 50 29 M 40 18 L 60 18" stroke="#FFD166" stroke-width="7" stroke-linecap="round"/>
-        <path d="M 50 10 L 50 29 M 40 18 L 60 18" stroke="${stroke}" stroke-width="2.5" stroke-linecap="round"/>
-        <rect x="31" y="67" width="38" height="6" rx="3" fill="#FFD166"/>
-        ${face(53, 0.92)}
+      return `<svg viewBox="0 0 100 100" class="${cls}" aria-label="Rei">
+        <g>
+          <!-- BIG unmistakable golden cross at the very top -->
+          <rect x="44" y="5" width="12" height="29" rx="4" fill="${acc}" stroke="${stroke}" stroke-width="4"/>
+          <rect x="34" y="12" width="32" height="11" rx="4" fill="${acc}" stroke="${stroke}" stroke-width="4"/>
+          <!-- Wide base -->
+          <rect x="17" y="80" width="66" height="10" rx="5" fill="${bodyShade}" stroke="${stroke}" stroke-width="4.5"/>
+          <!-- Wide domed regal crown (two rounded lobes + center dome, very different from Queen's spikes!) -->
+          <path d="M 24 80 C 16 58 17 34 34 34 C 42 34 46 38 50 42 C 54 38 58 34 66 34 C 83 34 84 58 76 80 Z" fill="${body}" stroke="${stroke}" stroke-width="4.5" stroke-linejoin="round"/>
+          <!-- Vertical center rib -->
+          <line x1="50" y1="42" x2="50" y2="71" stroke="${detailStroke}" stroke-width="3.5" stroke-linecap="round"/>
+          <!-- Golden royal band -->
+          <rect x="24" y="70" width="52" height="9" rx="4" fill="${acc}" stroke="${stroke}" stroke-width="3.5"/>
+          <!-- Crown jewel dots -->
+          <circle cx="34" cy="54" r="4" fill="${acc}" stroke="${stroke}" stroke-width="2.5"/>
+          <circle cx="66" cy="54" r="4" fill="${acc}" stroke="${stroke}" stroke-width="2.5"/>
+        </g>
       </svg>`;
 
     default:
