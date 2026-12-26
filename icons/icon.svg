@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#9B5DE5"/>
+      <stop offset="55%" stop-color="#4CC9F0"/>
+      <stop offset="100%" stop-color="#06D6A0"/>
+    </linearGradient>
+    <linearGradient id="crown" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFE066"/>
+      <stop offset="100%" stop-color="#FF9F1C"/>
+    </linearGradient>
+  </defs>
+  <!-- Background -->
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <!-- Subtle checkerboard pattern at bottom -->
+  <g opacity="0.18" fill="#FFFFFF">
+    <rect x="64" y="340" width="96" height="96" rx="16"/>
+    <rect x="256" y="340" width="96" height="96" rx="16"/>
+    <rect x="160" y="244" width="96" height="96" rx="16"/>
+    <rect x="352" y="244" width="96" height="96" rx="16"/>
+  </g>
+  <!-- Sparkles -->
+  <circle cx="105" cy="115" r="14" fill="#FFE066"/>
+  <circle cx="410" cy="128" r="10" fill="#FFFDF5"/>
+  <circle cx="395" cy="200" r="7" fill="#FFE066"/>
+  <!-- Cute Chess King Piece -->
+  <g transform="translate(56 46) scale(4)">
+    <ellipse cx="50" cy="92" rx="34" ry="7" fill="rgba(43,34,76,0.22)"/>
+    <rect x="20" y="77" width="60" height="12" rx="6" fill="#FDE68A" stroke="#2B224C" stroke-width="4.5"/>
+    <path d="M 27 77 C 21 50 26 32 50 32 C 74 32 79 50 73 77 Z" fill="#FFFDF5" stroke="#2B224C" stroke-width="4.5" stroke-linejoin="round"/>
+    <!-- Crown cross -->
+    <path d="M 50 7 L 50 29 M 38 17 L 62 17" stroke="url(#crown)" stroke-width="9" stroke-linecap="round"/>
+    <path d="M 50 7 L 50 29 M 38 17 L 62 17" stroke="#2B224C" stroke-width="3" stroke-linecap="round"/>
+    <!-- Golden belt -->
+    <rect x="30" y="67" width="40" height="7" rx="3.5" fill="#FF9F1C"/>
+    <!-- Cute happy face -->
+    <circle cx="40" cy="52" r="4.5" fill="#2B224C"/>
+    <circle cx="60" cy="52" r="4.5" fill="#2B224C"/>
+    <circle cx="38.5" cy="50.5" r="1.6" fill="#FFFFFF"/>
+    <circle cx="58.5" cy="50.5" r="1.6" fill="#FFFFFF"/>
+    <ellipse cx="33" cy="58" rx="4" ry="2.2" fill="#FDA4AF" opacity="0.85"/>
+    <ellipse cx="67" cy="58" rx="4" ry="2.2" fill="#FDA4AF" opacity="0.85"/>
+    <path d="M 44 58 Q 50 65 56 58" fill="none" stroke="#2B224C" stroke-width="3" stroke-linecap="round"/>
+  </g>
+</svg>

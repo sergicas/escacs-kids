@@ -1,0 +1,219 @@
+// Web Audio API playful music & sound effects + Catalan voice narration
+
+class SoundEngine {
+  constructor() {
+    this.ctx = null;
+    this.sfxEnabled = true;
+    this.musicEnabled = false;
+    this.voiceEnabled = true;
+    this.musicTimer = null;
+    this.musicStep = 0;
+    this.masterGain = null;
+    this.musicGain = null;
+  }
+
+  ensureContext() {
+    if (!this.ctx) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return null;
+      this.ctx = new AudioCtx();
+      this.masterGain = this.ctx.createGain();
+      this.masterGain.gain.value = 0.6;
+      this.masterGain.connect(this.ctx.destination);
+
+      this.musicGain = this.ctx.createGain();
+      this.musicGain.gain.value = 0.16;
+      this.musicGain.connect(this.masterGain);
+    }
+    if (this.ctx.state === 'suspended') {
+      this.ctx.resume().catch(() => {});
+    }
+    return this.ctx;
+  }
+
+  playNote(freq, duration = 0.18, type = 'triangle', volume = 0.3, delay = 0, dest = null) {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime + delay;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(volume, now + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+    osc.connect(gain);
+    gain.connect(dest || this.masterGain);
+
+    osc.start(now);
+    osc.stop(now + duration + 0.02);
+  }
+
+  play(effect) {
+    if (!this.sfxEnabled) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
+    switch (effect) {
+      case 'click':
+        this.playNote(587.33, 0.07, 'sine', 0.22);
+        break;
+      case 'pickup':
+        this.playNote(440, 0.08, 'sine', 0.22);
+        this.playNote(659.25, 0.09, 'sine', 0.18, 0.04);
+        break;
+      case 'move':
+        this.playNote(330, 0.09, 'triangle', 0.26);
+        this.playNote(493.88, 0.11, 'sine', 0.2, 0.04);
+        break;
+      case 'capture':
+        this.playNote(523.25, 0.08, 'square', 0.14);
+        this.playNote(392.0, 0.09, 'triangle', 0.25, 0.05);
+        this.playNote(783.99, 0.16, 'sine', 0.25, 0.1);
+        break;
+      case 'invalid':
+        this.playNote(220, 0.12, 'sawtooth', 0.12);
+        this.playNote(185, 0.16, 'sawtooth', 0.12, 0.09);
+        break;
+      case 'star':
+        this.playNote(659.25, 0.1, 'sine', 0.25, 0);
+        this.playNote(783.99, 0.1, 'sine', 0.25, 0.07);
+        this.playNote(1046.5, 0.22, 'triangle', 0.28, 0.14);
+        break;
+      case 'check':
+        this.playNote(880, 0.12, 'triangle', 0.28, 0);
+        this.playNote(698.46, 0.12, 'triangle', 0.28, 0.12);
+        this.playNote(880, 0.18, 'triangle', 0.3, 0.24);
+        break;
+      case 'promote':
+        [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((n, i) => {
+          this.playNote(n, 0.18, 'triangle', 0.24, i * 0.07);
+        });
+        break;
+      case 'win':
+        [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5].forEach((n, i) => {
+          const delays = [0, 0.11, 0.22, 0.34, 0.5, 0.62];
+          const durs = [0.14, 0.14, 0.14, 0.2, 0.14, 0.45];
+          this.playNote(n, durs[i], 'triangle', 0.28, delays[i]);
+          this.playNote(n / 2, durs[i], 'sine', 0.15, delays[i]);
+        });
+        break;
+      case 'pop':
+        this.playNote(520, 0.06, 'sine', 0.2);
+        this.playNote(740, 0.08, 'sine', 0.18, 0.03);
+        break;
+      default:
+        this.playNote(523.25, 0.1, 'sine', 0.2);
+    }
+  }
+
+  startMusic() {
+    if (this.musicTimer) return;
+    this.ensureContext();
+    this.musicEnabled = true;
+
+    // Cheerful, gentle marimba-like kids adventure melody in C major
+    const melody = [
+      523.25, 659.25, 783.99, 659.25,
+      880.00, 783.99, 659.25, 587.33,
+      523.25, 587.33, 659.25, 783.99,
+      659.25, 0,      587.33, 0,
+      523.25, 659.25, 783.99, 1046.5,
+      880.00, 783.99, 659.25, 523.25,
+      587.33, 659.25, 587.33, 493.88,
+      523.25, 0,      392.00, 0
+    ];
+    const bass = [
+      261.63, 0, 196.00, 0,
+      220.00, 0, 196.00, 0,
+      174.61, 0, 261.63, 0,
+      196.00, 0, 196.00, 0,
+      261.63, 0, 196.00, 0,
+      220.00, 0, 174.61, 0,
+      196.00, 0, 246.94, 0,
+      261.63, 0, 196.00, 0
+    ];
+
+    const stepMs = 310;
+    const tick = () => {
+      if (!this.musicEnabled) return;
+      const idx = this.musicStep % melody.length;
+      const m = melody[idx];
+      const b = bass[idx];
+      if (m > 0) {
+        this.playNote(m, 0.24, 'sine', 0.34, 0, this.musicGain);
+        this.playNote(m * 2, 0.1, 'triangle', 0.08, 0, this.musicGain);
+      }
+      if (b > 0) {
+        this.playNote(b, 0.36, 'triangle', 0.24, 0, this.musicGain);
+      }
+      this.musicStep++;
+    };
+
+    tick();
+    this.musicTimer = setInterval(tick, stepMs);
+  }
+
+  stopMusic() {
+    this.musicEnabled = false;
+    if (this.musicTimer) {
+      clearInterval(this.musicTimer);
+      this.musicTimer = null;
+    }
+  }
+
+  toggleMusic() {
+    if (this.musicEnabled) {
+      this.stopMusic();
+    } else {
+      this.startMusic();
+    }
+    return this.musicEnabled;
+  }
+
+  toggleSfx() {
+    this.sfxEnabled = !this.sfxEnabled;
+    if (this.sfxEnabled) this.play('pop');
+    return this.sfxEnabled;
+  }
+
+  toggleVoice() {
+    this.voiceEnabled = !this.voiceEnabled;
+    if (!this.voiceEnabled) this.stopSpeaking();
+    return this.voiceEnabled;
+  }
+
+  speak(text) {
+    if (!this.voiceEnabled || !('speechSynthesis' in window)) return;
+    try {
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = 'ca-ES';
+      utter.rate = 0.96;
+      utter.pitch = 1.15;
+      const voices = window.speechSynthesis.getVoices();
+      const caVoice = voices.find(v => v.lang && v.lang.toLowerCase().startsWith('ca'));
+      const esVoice = voices.find(v => v.lang && v.lang.toLowerCase().startsWith('es'));
+      if (caVoice) utter.voice = caVoice;
+      else if (esVoice) utter.voice = esVoice;
+      window.speechSynthesis.speak(utter);
+    } catch {
+      // Ignore speech synthesis errors on unsupported browsers
+    }
+  }
+
+  stopSpeaking() {
+    if ('speechSynthesis' in window) {
+      try {
+        window.speechSynthesis.cancel();
+      } catch {
+        // Ignore
+      }
+    }
+  }
+}
+
+export const sound = new SoundEngine();
