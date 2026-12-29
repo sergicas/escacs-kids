@@ -68,6 +68,14 @@ const BOTS = [
   },
 ];
 
+// Piece with its article and pronoun, for the error warning
+const BLUNDER_TEXT = {
+  n: 'el <strong>Cavall</strong>, te\'l',
+  b: 'l\'<strong>Alfil</strong>, te\'l',
+  r: 'la <strong>Torre</strong>, te la',
+  q: 'la <strong>Reina</strong>, te la',
+};
+
 const TROPHIES = [
   { id: 't-first-vid', icon: '🎬', title: 'Estrella del Cinema', desc: 'Mira el teu primer vídeo animat', check: p => p.videosWatched.length >= 1 },
   { id: 't-all-vids', icon: '🍿', title: 'Savi dels Vídeos', desc: 'Mira tots els vídeos animats', check: p => p.videosWatched.length >= VIDEO_EPISODES.length },
@@ -215,6 +223,7 @@ class EscacsKidsApp {
     this.activeBoardUI = null;
     sound.stopSpeaking();
     this.currentView = view;
+    document.body.dataset.view = view; // lets the phone layout adapt to each section
     this.updateTopBar();
     window.scrollTo(0, 0);
 
@@ -227,6 +236,15 @@ class EscacsKidsApp {
       case 'trophies': this.renderTrophies(); break;
       default: this.renderHome();
     }
+  }
+
+  // On phones the level list is a single sideways-scrolling row: keep the current one in sight
+  centerActivePill() {
+    const row = this.root.querySelector('.level-pills');
+    const pill = row?.querySelector('.level-pill.active');
+    if (!pill) return;
+    row.scrollLeft += pill.getBoundingClientRect().left - row.getBoundingClientRect().left
+      - (row.clientWidth - pill.offsetWidth) / 2;
   }
 
   // ==================== HOME VIEW ====================
@@ -493,6 +511,7 @@ class EscacsKidsApp {
       });
     });
 
+    this.centerActivePill();
     this.initLessonGame(lesson);
   }
 
@@ -710,6 +729,7 @@ class EscacsKidsApp {
       sound.play('pop');
       this.activeLessonIdx = Math.min(LESSONS.length - 1, this.activeLessonIdx + 1);
       this.renderLessons();
+      window.scrollTo(0, 0);
     });
   }
 
@@ -795,6 +815,8 @@ class EscacsKidsApp {
         this.renderPuzzles();
       });
     });
+
+    this.centerActivePill();
 
     const game = new ChessGame(puzzle.fen);
     const steps = puzzle.steps || (puzzle.solution ? [puzzle.solution] : []);
@@ -921,6 +943,7 @@ class EscacsKidsApp {
       sound.play('pop');
       this.activePuzzleIdx = Math.min(PUZZLES.length - 1, this.activePuzzleIdx + 1);
       this.renderPuzzles();
+      window.scrollTo(0, 0);
     });
   }
 
@@ -1064,7 +1087,7 @@ class EscacsKidsApp {
       const myVal = PIECE_VALUES[movedPiece.type];
 
       if (!defended || minAttackerVal < myVal) {
-        return PIECE_INFO[movedPiece.type].name;
+        return movedPiece.type;
       }
       return null;
     };
@@ -1152,11 +1175,12 @@ class EscacsKidsApp {
 
       // Smart Blunder Coach in AI mode!
       if (!is2P && game.turn === 'b') {
-        const blunderPieceName = detectBlunder(move.to);
-        if (blunderPieceName) {
+        const blunderType = detectBlunder(move.to);
+        if (blunderType) {
           waitingBlunderChoice = true;
           sound.play('warning');
-          blunderText.innerHTML = `🐉 <strong>Assistent d'Errors:</strong> Compte! Si deixes aquí el/la <strong>${blunderPieceName}</strong>, te'l poden capturar! Vols desfer?`;
+          blunderText.innerHTML = `🐉 <strong>Assistent d'Errors:</strong> Compte! Si deixes aquí ${BLUNDER_TEXT[blunderType]} poden capturar! Vols desfer?`;
+          turnEl.textContent = '⚠️ Atenció!';
           blunderAlert.classList.remove('hidden');
           return;
         }
@@ -1178,6 +1202,7 @@ class EscacsKidsApp {
       sound.play('click');
       blunderAlert.classList.add('hidden');
       waitingBlunderChoice = false;
+      checkEnd(); // puts back whose turn it is
       doAIMove();
     });
 
