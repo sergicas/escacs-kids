@@ -82,7 +82,7 @@ export const VIDEO_EPISODES = [
       },
       {
         speaker: '♟️ Peó Valent',
-        caption: 'Per capturar una peça rival, no ho faig recte: ataco en DIAGONAL, una casella endavant!',
+        caption: 'Per capturar, no vaig recte: ataco en DIAGONAL, una casella endavant!',
         pieces: [{ r: 4, c: 4, type: 'p', color: 'w' }, { r: 3, c: 5, type: 'p', color: 'b' }],
         move: { from: [4, 4], to: [3, 5], capture: true },
         arrow: { from: [4, 4], to: [3, 5] },
@@ -128,7 +128,7 @@ export const VIDEO_EPISODES = [
       },
       {
         speaker: '♜ Torre Coet',
-        caption: 'I si trobo una peça rival al meu camí recte, la puc capturar! Nyam!',
+        caption: 'I si trobo un rival al meu camí recte, el puc capturar! Nyam!',
         pieces: [{ r: 3, c: 1, type: 'r', color: 'w' }, { r: 3, c: 6, type: 'n', color: 'b' }],
         move: { from: [3, 1], to: [3, 6], capture: true },
         arrow: { from: [3, 1], to: [3, 6] },
@@ -196,7 +196,7 @@ export const VIDEO_EPISODES = [
       },
       {
         speaker: '♞ Cavall Saltarí',
-        caption: 'Mira com faig el meu salt màgic en L: 1, 2 endavant... i 1 cap a la dreta! Boing!',
+        caption: 'Mira com faig el meu salt en L: 1, 2 endavant... i 1 cap a la dreta! I ja està!',
         pieces: [{ r: 5, c: 3, type: 'n', color: 'w' }],
         move: { from: [5, 3], to: [3, 4], jump: true },
         highlights: [{ r: 4, c: 3, color: 'rgba(255,209,102,0.5)' }, { r: 3, c: 3, color: 'rgba(255,209,102,0.5)' }],
@@ -205,7 +205,7 @@ export const VIDEO_EPISODES = [
       },
       {
         speaker: '♞ Cavall Saltarí',
-        caption: 'I sóc l\'ÚNICA peça que pot SALTAR per sobre d\'altres peces! Res no m\'atura!',
+        caption: 'I sóc l\'ÚNIC que SALTA per sobre de les altres peces! Res no m\'atura!',
         pieces: [
           { r: 7, c: 1, type: 'n', color: 'w' },
           { r: 6, c: 0, type: 'p', color: 'w' }, { r: 6, c: 1, type: 'p', color: 'w' }, { r: 6, c: 2, type: 'p', color: 'w' },
@@ -260,7 +260,7 @@ export const VIDEO_EPISODES = [
     scenes: [
       {
         speaker: '♚ Rei Valerós',
-        caption: 'Sóc el Rei! Sóc la peça més important, però només puc fer UN pas a cada costat.',
+        caption: 'Sóc el Rei! Sóc el més important de tots, però només puc fer UN pas a cada costat.',
         pieces: [{ r: 4, c: 4, type: 'k', color: 'w' }],
         highlights: [
           { r: 3, c: 3 }, { r: 3, c: 4 }, { r: 3, c: 5 },
@@ -271,7 +271,7 @@ export const VIDEO_EPISODES = [
       },
       {
         speaker: '🐉 Dragó Savi',
-        caption: 'Quan una peça ataca el Rei, diem ESCAC! El Rei ha d\'escapar, tapar-se o capturar l\'atacant.',
+        caption: 'Quan el Rei està atacat, diem ESCAC! El Rei ha d\'escapar, tapar-se o capturar l\'atacant.',
         pieces: [{ r: 0, c: 4, type: 'k', color: 'b' }, { r: 4, c: 4, type: 'r', color: 'w' }],
         highlights: [{ r: 0, c: 4, color: 'rgba(239, 68, 68, 0.72)' }],
         arrow: { from: [4, 4], to: [0, 4] },

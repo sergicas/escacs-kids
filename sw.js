@@ -1,5 +1,5 @@
 // Network-First Offline Service Worker for Regne dels Escacs (auto-updates smoothly on iPhone!)
-const CACHE_NAME = 'regne-escacs-v4';
+const CACHE_NAME = 'regne-escacs-v5';
 const ASSETS = [
   './',
   './index.html',
@@ -15,14 +15,21 @@ const ASSETS = [
   './js/data-videos.js',
   './js/pieces-svg.js',
   './js/video-player.js',
+  './js/voice-lines.js',
   './icons/apple-touch-icon.png',
   './icons/icon-192.png',
   './icons/icon-512.png'
 ];
 
+// Recorded voice for offline use; a missing phrase must not spoil the rest
+async function cacheVoice(cache) {
+  const files = await (await fetch('./veu/llista.json')).json();
+  await Promise.all(files.map((f) => cache.add(`./veu/${f}`).catch(() => {})));
+}
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)).catch(() => {})
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS).then(() => cacheVoice(cache))).catch(() => {})
   );
   self.skipWaiting();
 });

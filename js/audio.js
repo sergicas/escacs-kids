@@ -1,5 +1,7 @@
 // Web Audio API playful music (3 melodies) & sound effects + Catalan voice narration
 
+import { VOICE_LINES } from './voice-lines.js';
+
 export const MELODIES = {
   aventura: {
     id: 'aventura',
@@ -60,13 +62,34 @@ export const MELODIES = {
   },
 };
 
+// What the narrator should say: no emojis or chess symbols (they'd be read by name),
+// and words in capitals as normal words (so they aren't spelled out).
+export function toSpokenText(text) {
+  return String(text)
+    .replace(/[\p{Extended_Pictographic}\p{Emoji_Modifier}\u2654-\u265F\uFE0F\u200D]/gu, '')
+    .replace(/\p{Lu}{2,}/gu, w => w.toLowerCase())
+    .replace(/(\p{L} )I(?= )/gu, '$1i')
+    .replace(/\s+([.,!?])/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+// File name of a recorded phrase: FNV-1a of the spoken text (veu/<key>.mp3)
+export function voiceKey(spokenText) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < spokenText.length; i++) {
+    h = Math.imul(h ^ spokenText.charCodeAt(i), 0x01000193) >>> 0;
+  }
+  return h.toString(16).padStart(8, '0');
+}
+
 class SoundEngine {
   constructor() {
     this.ctx = null;
     this.sfxEnabled = true;
     this.musicEnabled = false;
     this.voiceEnabled = true;
-    this.speech = null; // { utter, onEnd } currently being spoken
+    this.speech = null; // { onEnd, source?, utter? } currently being spoken
     this.currentMelodyId = 'aventura';
     this.musicTimer = null;
     this.musicStep = 0;
@@ -87,7 +110,7 @@ class SoundEngine {
       this.musicGain.gain.value = 0.16;
       this.musicGain.connect(this.masterGain);
     }
-    if (this.ctx.state === 'suspended') {
+    if (this.ctx.state !== 'running') { // 'suspended', or 'interrupted' on iPhone after a call
       this.ctx.resume().catch(() => {});
     }
     return this.ctx;
@@ -246,11 +269,49 @@ class SoundEngine {
   // Returns true if speech was requested. `onEnd` runs once, when that speech finishes,
   // fails or is stopped (but not when another speak() replaces it).
   speak(text, onEnd = null) {
-    if (!this.voiceEnabled || !('speechSynthesis' in window)) return false;
+    if (!this.voiceEnabled) return false;
+    const spoken = toSpokenText(text);
+    const key = voiceKey(spoken);
+    this.silence();
+    if (VOICE_LINES.has(key) && this.ensureContext()) {
+      this.playRecording(key, spoken, onEnd);
+      return true;
+    }
+    return this.speakWithDevice(spoken, onEnd);
+  }
+
+  async playRecording(key, spoken, onEnd) {
+    const speech = { onEnd };
+    this.speech = speech;
     try {
+      const resp = await fetch(`./veu/${key}.mp3`);
+      if (!resp.ok) throw new Error(`veu ${resp.status}`);
+      const data = await resp.arrayBuffer();
+      // Callback form: older iPhones don't return a promise here
+      const buffer = await new Promise((ok, ko) => this.ctx.decodeAudioData(data, ok, ko));
+      if (this.speech !== speech) return; // replaced or stopped while loading
+      const source = this.ctx.createBufferSource();
+      source.buffer = buffer;
+      source.connect(this.ctx.destination);
+      source.onended = () => {
+        if (this.speech !== speech) return;
+        this.speech = null;
+        if (onEnd) onEnd();
+      };
+      speech.source = source;
+      source.start();
+    } catch {
+      // The recording can't be loaded: use the device's own voice
+      if (this.speech !== speech) return;
       this.speech = null;
-      window.speechSynthesis.cancel();
-      const utter = new SpeechSynthesisUtterance(text);
+      if (!this.speakWithDevice(spoken, onEnd) && onEnd) onEnd();
+    }
+  }
+
+  speakWithDevice(spoken, onEnd) {
+    if (!('speechSynthesis' in window)) return false;
+    try {
+      const utter = new SpeechSynthesisUtterance(spoken);
       utter.lang = 'ca-ES';
       utter.rate = 0.96;
       utter.pitch = 1.15;
@@ -279,7 +340,15 @@ class SoundEngine {
 
   stopSpeaking() {
     const stopped = this.speech;
+    this.silence();
+    if (stopped && stopped.onEnd) stopped.onEnd();
+  }
+
+  // Cut whatever is being said, without telling anyone
+  silence() {
+    const source = this.speech && this.speech.source;
     this.speech = null;
+    if (source) source.stop();
     if ('speechSynthesis' in window) {
       try {
         window.speechSynthesis.cancel();
@@ -287,7 +356,6 @@ class SoundEngine {
         // Ignore
       }
     }
-    if (stopped && stopped.onEnd) stopped.onEnd();
   }
 }
 

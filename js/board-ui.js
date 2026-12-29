@@ -203,7 +203,7 @@ export class InteractiveBoard {
       legalMap.set(`${m.to[0]},${m.to[1]}`, m);
     }
     const starSet = new Set(stars.map(([r, c]) => `${r},${c}`));
-    const obsSet = new Set(obstacles.map(([r, c]) => `${r},${c}`));
+    const obsMap = new Map(obstacles.map(([r, c, type]) => [`${r},${c}`, type]));
     const hlMap = new Map();
     for (const h of highlightSquares) {
       hlMap.set(`${h.r},${h.c}`, h.color || 'rgba(255, 209, 102, 0.65)');
@@ -225,7 +225,7 @@ export class InteractiveBoard {
         const legal = legalMap.get(key);
         const piece = board[r][c];
         const hasStar = starSet.has(key);
-        const hasObs = obsSet.has(key);
+        const blocker = obsMap.get(key);
 
         if (legal) {
           if (piece || legal.capture || hasStar) sq.classList.add('sq-capture');
@@ -244,7 +244,7 @@ export class InteractiveBoard {
         }
 
         if (hasStar) html += `<span class="board-star" aria-label="Estrella">⭐</span>`;
-        if (hasObs) html += `<span class="board-obstacle" aria-label="Obstacle">🌳</span>`;
+        if (blocker) html += `<span class="piece-wrap piece-fixed" role="img" aria-label="${PIECE_INFO[blocker].name} blanc que no es mou">${getPieceSVG(blocker, 'w')}</span>`;
 
         if (piece) {
           const bounceCls = !animateMove && bounceSquare && bounceSquare[0] === r && bounceSquare[1] === c ? ' piece-bounce' : '';

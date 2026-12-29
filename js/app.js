@@ -68,6 +68,8 @@ const BOTS = [
   },
 ];
 
+const SPEAK_BTN = `<button type="button" class="speak-btn" aria-label="Escolta què has de fer">🔊</button>`;
+
 // Piece with its article and pronoun, for the error warning
 const BLUNDER_TEXT = {
   n: 'el <strong>Cavall</strong>, te\'l',
@@ -101,6 +103,8 @@ function loadProgress() {
         pieceStyle: p.pieceStyle || 'classic',
         melody: p.melody || 'aventura',
         showLabels: Boolean(p.showLabels),
+        sfxOn: p.sfxOn !== false,
+        voiceOn: p.voiceOn !== false,
         playerName: p.playerName || 'Campió',
         avatar: p.avatar || '🦁',
         unlocked: p.unlocked || ['classic', 'prat', 'castell', 'dolcos', 'espai', 'aventura'],
@@ -118,6 +122,8 @@ function loadProgress() {
     pieceStyle: 'classic',
     melody: 'aventura',
     showLabels: false,
+    sfxOn: true,
+    voiceOn: true,
     playerName: 'Campió',
     avatar: '🦁',
     unlocked: ['classic', 'prat', 'castell', 'dolcos', 'espai', 'aventura'],
@@ -145,6 +151,9 @@ class EscacsKidsApp {
     this.progress = loadProgress();
     setPieceStyle(this.progress.pieceStyle);
     sound.setMelody(this.progress.melody);
+    sound.sfxEnabled = this.progress.sfxOn;
+    sound.voiceEnabled = this.progress.voiceOn;
+    this.announcedKey = null; // level whose instructions were last read aloud
 
     this.currentView = 'home';
     this.videoPlayer = null;
@@ -192,16 +201,27 @@ class EscacsKidsApp {
       musicBtn.innerHTML = on ? '🎵 <span>Música ON</span>' : '🔇 <span>Música</span>';
     });
 
-    sfxBtn.addEventListener('click', () => {
-      const on = sound.toggleSfx();
+    const showSfx = (on) => {
       sfxBtn.classList.toggle('active', on);
       sfxBtn.innerHTML = on ? '🔊 <span>Sons</span>' : '🔈 <span>Silenci</span>';
+    };
+    showSfx(sound.sfxEnabled);
+    sfxBtn.addEventListener('click', () => {
+      this.progress.sfxOn = sound.toggleSfx();
+      saveProgress(this.progress);
+      showSfx(this.progress.sfxOn);
     });
 
-    voiceBtn.addEventListener('click', () => {
-      const on = sound.toggleVoice();
+    const showVoice = (on) => {
       voiceBtn.classList.toggle('active', on);
       voiceBtn.innerHTML = on ? '🗣️ <span>Veu</span>' : '🤐 <span>Sense veu</span>';
+      document.body.classList.toggle('voice-off', !on); // hides the "listen" buttons
+    };
+    showVoice(sound.voiceEnabled);
+    voiceBtn.addEventListener('click', () => {
+      this.progress.voiceOn = sound.toggleVoice();
+      saveProgress(this.progress);
+      showVoice(this.progress.voiceOn);
     });
   }
 
@@ -222,6 +242,7 @@ class EscacsKidsApp {
     }
     this.activeBoardUI = null;
     sound.stopSpeaking();
+    this.announcedKey = null;
     this.currentView = view;
     document.body.dataset.view = view; // lets the phone layout adapt to each section
     this.updateTopBar();
@@ -236,6 +257,15 @@ class EscacsKidsApp {
       case 'trophies': this.renderTrophies(); break;
       default: this.renderHome();
     }
+  }
+
+  // Read the instructions aloud when a level opens (not when it is restarted) and
+  // whenever the child taps the loudspeaker
+  setupInstructions(key, text) {
+    this.root.querySelector('.speak-btn').addEventListener('click', () => sound.speak(text));
+    if (this.announcedKey === key) return;
+    this.announcedKey = key;
+    if (sound.voiceEnabled) sound.speak(text);
   }
 
   // On phones the level list is a single sideways-scrolling row: keep the current one in sight
@@ -294,7 +324,7 @@ class EscacsKidsApp {
         <button type="button" class="mode-card card-green" data-go="lessons">
           <div class="mode-icon">🎓</div>
           <h3>Escola de Peces</h3>
-          <p>11 nivells recollint estrelles ⭐, saltant arbres 🌳 i coronant Peons!</p>
+          <p>11 nivells recollint estrelles ⭐, fent salts de Cavall i coronant Peons!</p>
           <span class="mode-progress">${Object.keys(this.progress.lessonsDone).length} / ${LESSONS.length} nivells</span>
         </button>
 
@@ -326,6 +356,8 @@ class EscacsKidsApp {
           `).join('')}
         </div>
       </section>
+
+      <p class="credits">Veu: Elia, de Matxa (projecte Aina, BSC)</p>
 
       <div class="promo-modal hidden" id="profile-modal">
         <div class="promo-dialog">
@@ -487,7 +519,7 @@ class EscacsKidsApp {
                 <h3>${lesson.title}</h3>
               </div>
             </div>
-            <p class="coach-goal" id="lesson-goal">${lesson.goal}</p>
+            <div class="coach-goal"><span>${lesson.goal}</span>${SPEAK_BTN}</div>
             <div class="coach-stats">
               <span>Moviments: <strong id="lesson-moves">0</strong></span>
               <span>Objectiu: <strong id="lesson-remaining"></strong></span>
@@ -512,6 +544,7 @@ class EscacsKidsApp {
     });
 
     this.centerActivePill();
+    this.setupInstructions(lesson.id, `${lesson.goal} ${lesson.tip}`);
     this.initLessonGame(lesson);
   }
 
@@ -521,7 +554,9 @@ class EscacsKidsApp {
       board[p.r][p.c] = { type: p.type, color: p.color };
     }
     let stars = lesson.stars.map(s => [...s]);
-    const obstacles = (lesson.obstacles || []).map(o => [...o]);
+    // Els obstacles són peces blanques que no es mouen: peons, o cavalls si el nen ja juga amb un peó
+    const blockerType = lesson.pieces.some(p => p.color === 'w' && p.type === 'p') ? 'n' : 'p';
+    const obstacles = (lesson.obstacles || []).map(([r, c]) => [r, c, blockerType]);
     const obsSet = new Set(obstacles.map(([r, c]) => `${r},${c}`));
 
     let selected = null;
@@ -653,7 +688,7 @@ class EscacsKidsApp {
             sound.play('win');
             confetti.burst(100);
             fbEl.innerHTML = `🎉 <strong>Nivell completat!</strong> Has guanyat ${'⭐'.repeat(earnedStars)}!`;
-            sound.speak(`Molt bé ${this.progress.playerName}! Has completat el nivell ${lesson.title}!`);
+            sound.speak('Molt bé! Has completat el nivell!');
             if (this.activeLessonIdx < LESSONS.length - 1) nextBtn.classList.remove('hidden');
           }
 
@@ -669,6 +704,9 @@ class EscacsKidsApp {
           selected = [r, c];
           legalMoves = getMiniGameMoves(r, c);
           ui.render({ board, selected, legalMoves, lastMove, stars, obstacles, hintArrow });
+        } else if (obsSet.has(`${r},${c}`)) {
+          sound.play('invalid');
+          fbEl.textContent = '✋ Aquesta peça és teva i en aquest nivell no es mou. Només el Cavall la pot saltar!';
         } else if (selected) {
           sound.play('invalid');
           fbEl.textContent = '🤔 Ups! Aquesta peça no pot anar fins aquí. Mira els punts verds!';
@@ -784,7 +822,7 @@ class EscacsKidsApp {
                 <h3>${puzzle.title}</h3>
               </div>
             </div>
-            <p class="coach-goal">${puzzle.prompt}</p>
+            <div class="coach-goal"><span>${puzzle.prompt}</span>${SPEAK_BTN}</div>
             <div class="coach-feedback" id="puzzle-feedback">✨ Mou les peces blanques!</div>
             <div class="coach-actions">
               <button type="button" class="btn-3d btn-orange" id="btn-puz-hint">💡 Pista</button>
@@ -817,6 +855,7 @@ class EscacsKidsApp {
     });
 
     this.centerActivePill();
+    this.setupInstructions(puzzle.id, puzzle.prompt);
 
     const game = new ChessGame(puzzle.fen);
     const steps = puzzle.steps || (puzzle.solution ? [puzzle.solution] : []);

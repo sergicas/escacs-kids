@@ -5,7 +5,7 @@ export const PIECE_INFO = {
   p: { name: 'Peó', letter: 'P', emoji: '♟️', color: '#10B981', short: 'Avança pas a pas i captura en diagonal!' },
   r: { name: 'Torre', letter: 'T', emoji: '♜', color: '#3B82F6', short: 'Corre en línia recta com un coet!' },
   n: { name: 'Cavall', letter: 'C', emoji: '♞', color: '#F97316', short: 'Salta en forma de L per sobre de tothom!' },
-  b: { name: 'Alfil', letter: 'A', emoji: '♝', color: '#8B5CF6', short: 'Llisca en diagonal pel seu color preferit!' },
+  b: { name: 'Alfil', letter: 'A', emoji: '♝', color: '#8B5CF6', short: 'Es mou en diagonal pel seu color preferit!' },
   q: { name: 'Reina', letter: 'D', emoji: '♛', color: '#EC4899', short: 'La més poderosa: recta i en diagonal!' },
   k: { name: 'Rei', letter: 'R', emoji: '♚', color: '#EAB308', short: 'Fa 1 pas a qualsevol costat. Protegeix-lo!' },
 };
