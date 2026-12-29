@@ -1,6 +1,6 @@
 {
-  "name": "Regne dels Escacs — Aprèn jugant!",
-  "short_name": "Escacs Kids",
+  "name": "Escacs per a jugar",
+  "short_name": "Escacs",
   "description": "App divertida i didàctica perquè els nens aprenguin a jugar a escacs amb vídeos animats, minijocs, reptes i música.",
   "start_url": "./index.html",
   "scope": "./",
