@@ -1,6 +1,6 @@
 {
   "name": "Escacs per a jugar",
-  "short_name": "Escacs",
+  "short_name": "Escacs per a jugar",
   "description": "App divertida i didàctica perquè els nens aprenguin a jugar a escacs amb vídeos animats, minijocs, reptes i música.",
   "start_url": "./index.html",
   "scope": "./",
