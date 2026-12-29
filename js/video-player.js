@@ -15,16 +15,19 @@ export class AnimatedVideoPlayer {
     this.playing = false;
     this.timer = null;
     this.moveTimer = null;
+    this.voiceTimer = null;
+    this.minElapsed = false; // the scene's minimum duration has passed
+    this.voiceDone = true; // the narrator has finished this scene's caption
+    this.needsReplay = false; // paused mid-scene: play() must start the scene again
+    this.sceneToken = 0;
   }
 
   destroy() {
     this.pause();
-    sound.stopSpeaking();
   }
 
   loadEpisode(episode, autoPlay = true) {
     this.pause();
-    sound.stopSpeaking();
     this.episode = episode;
     this.sceneIdx = 0;
     this.renderShell();
@@ -113,8 +116,7 @@ export class AnimatedVideoPlayer {
   }
 
   goToScene(idx) {
-    clearTimeout(this.timer);
-    clearTimeout(this.moveTimer);
+    this.clearTimers();
     this.sceneIdx = idx;
     this.showScene(idx);
     if (this.playing) {
@@ -193,8 +195,16 @@ export class AnimatedVideoPlayer {
       pieceNodes.push({ data: p, el });
     }
 
-    // Speak caption in Catalan if voice enabled
-    sound.speak(sc.caption);
+    // Speak caption in Catalan if voice enabled; the scene waits for the voice to finish
+    const token = ++this.sceneToken;
+    this.needsReplay = false;
+    this.voiceDone = false;
+    const speaking = sound.speak(sc.caption, () => {
+      if (token !== this.sceneToken) return;
+      this.voiceDone = true;
+      this.tryAdvance();
+    });
+    if (!speaking) this.voiceDone = true;
 
     // Animate move after short pause
     if (sc.move) {
@@ -228,6 +238,7 @@ export class AnimatedVideoPlayer {
 
   play() {
     this.playing = true;
+    if (this.needsReplay) this.showScene(this.sceneIdx);
     const btn = this.container.querySelector('#vid-play');
     if (btn) btn.textContent = '⏸️';
     this.scheduleNext();
@@ -235,26 +246,50 @@ export class AnimatedVideoPlayer {
 
   pause() {
     this.playing = false;
-    clearTimeout(this.timer);
-    clearTimeout(this.moveTimer);
+    this.clearTimers();
+    this.sceneToken++; // ignore the end of the voice we are about to stop
+    this.needsReplay = true;
+    sound.stopSpeaking();
     const btn = this.container.querySelector('#vid-play');
     if (btn) btn.textContent = '▶️';
   }
 
+  clearTimers() {
+    clearTimeout(this.timer);
+    clearTimeout(this.moveTimer);
+    clearTimeout(this.voiceTimer);
+  }
+
   scheduleNext() {
     clearTimeout(this.timer);
+    clearTimeout(this.voiceTimer);
     const sc = this.episode.scenes[this.sceneIdx];
     const dur = sc ? sc.duration : 4200;
+    this.minElapsed = false;
+    this.timer = setTimeout(() => {
+      this.minElapsed = true;
+      this.tryAdvance();
+    }, dur);
+    // Safety net: some browsers never report the end of the speech
+    this.voiceTimer = setTimeout(() => {
+      this.voiceDone = true;
+      this.tryAdvance();
+    }, Math.max(dur, 3000 + (sc ? sc.caption.length : 0) * 130));
+  }
+
+  // Move on only when the minimum duration has passed AND the voice has finished
+  tryAdvance() {
+    if (!this.playing || !this.minElapsed || !this.voiceDone) return;
+    clearTimeout(this.timer);
+    clearTimeout(this.voiceTimer);
     this.timer = setTimeout(() => {
       if (!this.playing) return;
       if (this.sceneIdx < this.episode.scenes.length - 1) {
-        this.sceneIdx++;
-        this.showScene(this.sceneIdx);
-        this.scheduleNext();
+        this.goToScene(this.sceneIdx + 1);
       } else {
         this.finishEpisode();
       }
-    }, dur);
+    }, 400);
   }
 
   finishEpisode() {

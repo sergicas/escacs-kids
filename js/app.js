@@ -1011,6 +1011,7 @@ class EscacsKidsApp {
     let aiThinking = false;
     let waitingBlunderChoice = false;
     let pendingPromoMove = null;
+    let winCounted = false; // undoing a checkmate and repeating it must not count twice
 
     const turnEl = document.getElementById('play-turn');
     const bubbleEl = document.getElementById('play-bubble');
@@ -1080,7 +1081,8 @@ class EscacsKidsApp {
               : `🎉 "${bot.name}: Uau! Has jugat com un autèntic campió!"`;
             sound.play('win');
             confetti.burst(130);
-            if (!is2P) {
+            if (!is2P && !winCounted) {
+              winCounted = true;
               this.progress.wins++;
               saveProgress(this.progress);
               this.updateTopBar();
@@ -1253,8 +1255,10 @@ class EscacsKidsApp {
       sound.play('click');
       blunderAlert.classList.add('hidden');
       waitingBlunderChoice = false;
-      if (!is2P && game.history.length >= 2) { game.undo(); game.undo(); }
-      else if (game.history.length >= 1) game.undo();
+      // Against a mascot, always go back to the child's (White's) turn: one step if
+      // Black hasn't replied yet (error warning or checkmate), two steps otherwise.
+      game.undo();
+      while (!is2P && game.turn !== 'w' && game.undo());
       selected = null;
       legalMoves = [];
       lastMove = null;

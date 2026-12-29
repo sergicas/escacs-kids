@@ -66,6 +66,7 @@ class SoundEngine {
     this.sfxEnabled = true;
     this.musicEnabled = false;
     this.voiceEnabled = true;
+    this.speech = null; // { utter, onEnd } currently being spoken
     this.currentMelodyId = 'aventura';
     this.musicTimer = null;
     this.musicStep = 0;
@@ -242,9 +243,12 @@ class SoundEngine {
     return this.voiceEnabled;
   }
 
-  speak(text) {
-    if (!this.voiceEnabled || !('speechSynthesis' in window)) return;
+  // Returns true if speech was requested. `onEnd` runs once, when that speech finishes,
+  // fails or is stopped (but not when another speak() replaces it).
+  speak(text, onEnd = null) {
+    if (!this.voiceEnabled || !('speechSynthesis' in window)) return false;
     try {
+      this.speech = null;
       window.speechSynthesis.cancel();
       const utter = new SpeechSynthesisUtterance(text);
       utter.lang = 'ca-ES';
@@ -255,13 +259,27 @@ class SoundEngine {
       const esVoice = voices.find(v => v.lang && v.lang.toLowerCase().startsWith('es'));
       if (caVoice) utter.voice = caVoice;
       else if (esVoice) utter.voice = esVoice;
+      const speech = { utter, onEnd };
+      const done = () => {
+        if (this.speech !== speech) return;
+        this.speech = null;
+        if (onEnd) onEnd();
+      };
+      utter.onend = done;
+      utter.onerror = done;
+      this.speech = speech;
       window.speechSynthesis.speak(utter);
+      return true;
     } catch {
       // Ignore speech synthesis errors on unsupported browsers
+      this.speech = null;
+      return false;
     }
   }
 
   stopSpeaking() {
+    const stopped = this.speech;
+    this.speech = null;
     if ('speechSynthesis' in window) {
       try {
         window.speechSynthesis.cancel();
@@ -269,6 +287,7 @@ class SoundEngine {
         // Ignore
       }
     }
+    if (stopped && stopped.onEnd) stopped.onEnd();
   }
 }
 

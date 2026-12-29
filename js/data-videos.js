@@ -160,10 +160,10 @@ export const VIDEO_EPISODES = [
       {
         speaker: '♝ Alfil Màgic',
         caption: 'Fixa\'t en aquest truc: si començo en una casella clara, SEMPRE estaré en caselles clares!',
-        pieces: [{ r: 6, c: 1, type: 'b', color: 'w' }],
-        move: { from: [6, 1], to: [1, 6] },
-        arrow: { from: [6, 1], to: [1, 6] },
-        stars: [[1, 6]],
+        pieces: [{ r: 6, c: 2, type: 'b', color: 'w' }],
+        move: { from: [6, 2], to: [2, 6] },
+        arrow: { from: [6, 2], to: [2, 6] },
+        stars: [[2, 6]],
         duration: 4600,
       },
       {
@@ -360,24 +360,24 @@ export const VIDEO_EPISODES = [
         speaker: '♞ Cavall Saltarí',
         caption: 'Vols aprendre un truc de campió? Es diu FORQUILLA: atacar dues peces rivals alhora!',
         pieces: [
-          { r: 4, c: 3, type: 'n', color: 'w' },
+          { r: 3, c: 3, type: 'n', color: 'w' },
           { r: 0, c: 4, type: 'k', color: 'b' },
           { r: 0, c: 0, type: 'r', color: 'b' },
         ],
         highlights: [
-          { r: 2, c: 2, color: 'rgba(249, 115, 22, 0.78)' },
+          { r: 1, c: 2, color: 'rgba(249, 115, 22, 0.78)' },
         ],
         duration: 4600,
       },
       {
         speaker: '♞ Cavall Saltarí',
-        caption: 'Salto a c6! Ara faig ESCAC al Rei i a la vegada ataco la Torre! El Rei ha de fugir i guanyem la Torre!',
+        caption: 'Salto a c7! Ara faig ESCAC al Rei i a la vegada ataco la Torre! El Rei ha de fugir i guanyem la Torre!',
         pieces: [
-          { r: 4, c: 3, type: 'n', color: 'w' },
+          { r: 3, c: 3, type: 'n', color: 'w' },
           { r: 0, c: 4, type: 'k', color: 'b' },
           { r: 0, c: 0, type: 'r', color: 'b' },
         ],
-        move: { from: [4, 3], to: [2, 2], jump: true },
+        move: { from: [3, 3], to: [1, 2], jump: true },
         highlights: [
           { r: 0, c: 4, color: 'rgba(239, 68, 68, 0.72)' },
           { r: 0, c: 0, color: 'rgba(249, 115, 22, 0.72)' },
