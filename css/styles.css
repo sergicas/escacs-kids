@@ -194,50 +194,148 @@ h1, h2, h3, .brand-title, .btn-3d {
 .btn-blue { background: #3B82F6; box-shadow: 0 5px 0 #1D4ED8; }
 .btn-orange { background: var(--orange); box-shadow: 0 5px 0 var(--orange-dark); }
 
-/* ==================== HOME HERO ==================== */
-.home-hero {
+/* ==================== GUIDED PATH (HOME) ==================== */
+.path-card {
   background: linear-gradient(135deg, #FFF 0%, #FEF3C7 100%);
   border: 4px solid #FDE68A;
-  border-radius: 30px;
-  padding: 28px 30px;
-  display: flex;
-  align-items: center;
-  gap: 26px;
+  border-radius: 28px;
+  padding: 20px 22px;
   box-shadow: var(--shadow);
   margin-bottom: 26px;
 }
-.hero-mascot {
-  font-size: 92px;
-  line-height: 1;
-  animation: floatBob 3s ease-in-out infinite;
-  flex-shrink: 0;
-}
-.hero-pill {
-  display: inline-block;
-  background: #EDE9FE;
-  color: #6D28D9;
-  font-weight: 800;
-  font-size: 0.9rem;
-  padding: 5px 14px;
-  border-radius: 999px;
-  margin-bottom: 10px;
-}
-.hero-text h1 {
-  margin: 0 0 10px;
-  font-size: 2.3rem;
-  line-height: 1.15;
-}
-.hero-text p {
-  margin: 0 0 18px;
-  color: var(--ink-soft);
-  font-size: 1.08rem;
-  max-width: 640px;
-}
-.hero-actions {
+.path-head {
   display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 16px;
 }
+.path-head h1 { margin: 0; font-size: 1.8rem; line-height: 1.15; }
+.path-head small { color: var(--ink-soft); font-weight: 700; font-size: 1rem; }
+.path-head .speak-btn { margin-left: auto; }
+.path-mascot { font-size: 52px; line-height: 1; }
+
+.path-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 14px;
+}
+.path-choice {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 18px;
+  border: 4px solid var(--green);
+  border-radius: 24px;
+  background: #FFF;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  box-shadow: 0 5px 0 var(--green-dark);
+  transition: transform 0.12s ease;
+}
+.path-choice + .path-choice { border-color: #3B82F6; box-shadow: 0 5px 0 #1D4ED8; }
+.path-choice:active { transform: translateY(3px); }
+.path-choice-icon { font-size: 50px; line-height: 1; }
+.path-choice strong { display: block; font-family: 'Fredoka', sans-serif; font-size: 1.3rem; }
+.path-choice small { font-family: 'Nunito', sans-serif; color: var(--ink-soft); font-size: 0.98rem; font-weight: 700; }
+
+.path-go {
+  width: 100%;
+  justify-content: center;
+  min-height: 60px;
+  font-size: 1.25rem;
+}
+.path-stages {
+  list-style: none;
+  margin: 20px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 14px 6px;
+}
+.path-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  text-align: center;
+}
+.path-stage button {
+  position: relative;
+  width: 58px;
+  height: 58px;
+  padding: 7px;
+  border: 4px solid #D9D5E6;
+  border-radius: 50%;
+  background: #FFF;
+  font-size: 26px;
+  line-height: 1;
+  cursor: pointer;
+}
+.path-stage small { font-weight: 800; font-size: 0.82rem; line-height: 1.15; }
+.path-stage.done button { border-color: var(--green); background: #D1FAE5; }
+.path-stage.done button::after {
+  content: '✓';
+  position: absolute;
+  right: -7px;
+  bottom: -5px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--green-dark);
+  color: #FFF;
+  font: 800 15px/22px 'Nunito', sans-serif;
+}
+.path-stage.now button {
+  border-color: var(--orange);
+  background: #FFF7E6;
+  animation: stagePulse 1.6s ease-in-out infinite;
+}
+.path-stage.later button { cursor: default; background: #F4F2FA; }
+.path-stage.later button > * { opacity: 0.4; filter: grayscale(1); }
+.path-stage.later small { color: var(--ink-soft); }
+@keyframes stagePulse {
+  50% { transform: scale(1.1); box-shadow: 0 0 0 6px rgba(255, 159, 28, 0.25); }
+}
+.path-switch {
+  display: block;
+  margin: 18px auto 0;
+  padding: 8px 14px;
+  min-height: 44px;
+  border: none;
+  background: none;
+  color: var(--ink-soft);
+  font: 700 0.95rem 'Nunito', sans-serif;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.free-title { margin: 0 0 14px; font-size: 1.4rem; text-align: center; }
+
+/* While following the path: a strip on top instead of the free-choice menus */
+.path-strip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.path-strip .chip-btn { min-height: 44px; white-space: nowrap; }
+.path-strip strong { flex: 1; font-family: 'Fredoka', sans-serif; font-size: 1.1rem; }
+.path-dots { display: flex; gap: 7px; }
+.path-dots i {
+  width: 15px;
+  height: 15px;
+  border: 3px solid #C9C3DC;
+  border-radius: 50%;
+  background: #FFF;
+}
+.path-dots i.now { border-color: var(--orange); }
+.path-dots i.done { border-color: var(--green-dark); background: var(--green); }
+.guided :is(.view-header, .level-pills, .tier-filter, .bot-selector, .video-list-col) { display: none; }
+.guided .videos-layout { grid-template-columns: minmax(0, 720px); justify-content: center; }
+/* When the video ends, its controls give their place to the next step (it can still be replayed) */
+.video-controls:has(.btn-next-step) :is(#vid-prev, #vid-play, #vid-next, .vid-timeline) { display: none; }
+.btn-next-step { scroll-margin: 90px 0; } /* clear of the bars */
+.video-controls .btn-next-step { flex: 1; justify-content: center; min-height: 44px; }
 
 /* ==================== MODE CARDS ==================== */
 .mode-grid {
@@ -930,8 +1028,6 @@ h1, h2, h3, .brand-title, .btn-3d {
 
 /* ==================== RESPONSIVE ==================== */
 @media (max-width: 860px) {
-  .home-hero { flex-direction: column; text-align: center; }
-  .hero-actions { justify-content: center; }
   .play-layout, .videos-layout { grid-template-columns: 1fr; }
   .audio-pill span { display: none; }
 }
@@ -1264,6 +1360,11 @@ h1, h2, h3, .brand-title, .btn-3d {
   .audio-pill, .star-pill {
     min-height: 40px;
   }
+
+  /* Home: the avatar already opens the profile and the shop is in the tab bar */
+  .profile-right { display: none; }
+  .path-card { padding: 16px; }
+  .path-head h1 { font-size: 1.5rem; }
 
   /* One-line top bar everywhere except Home */
   body:not([data-view="home"]) .topbar {

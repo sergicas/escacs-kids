@@ -7,6 +7,7 @@ import { PIECE_INFO, PIECE_STYLES, getPieceSVG, setPieceStyle } from './pieces-s
 import { VIDEO_EPISODES } from './data-videos.js';
 import { LESSONS } from './data-lessons.js';
 import { PUZZLES } from './data-puzzles.js';
+import { PATHS, PATH_VOICE } from './data-paths.js';
 import { AnimatedVideoPlayer } from './video-player.js';
 import { sound, MELODIES } from './audio.js';
 import { confetti } from './confetti.js';
@@ -99,6 +100,8 @@ function loadProgress() {
         lessonsDone: p.lessonsDone || {},
         puzzlesDone: p.puzzlesDone || [],
         wins: p.wins || 0,
+        gamesFinished: p.gamesFinished || [], // mascots the child has finished a game with
+        path: p.path || null, // guided path chosen on the home page
         theme: p.theme || 'prat',
         pieceStyle: p.pieceStyle || 'classic',
         melody: p.melody || 'aventura',
@@ -118,6 +121,8 @@ function loadProgress() {
     lessonsDone: {},
     puzzlesDone: [],
     wins: 0,
+    gamesFinished: [],
+    path: null,
     theme: 'prat',
     pieceStyle: 'classic',
     melody: 'aventura',
@@ -154,6 +159,7 @@ class EscacsKidsApp {
     sound.sfxEnabled = this.progress.sfxOn;
     sound.voiceEnabled = this.progress.voiceOn;
     this.announcedKey = null; // level whose instructions were last read aloud
+    this.guidedStep = null; // step of the path the child is doing now
 
     this.currentView = 'home';
     this.videoPlayer = null;
@@ -235,7 +241,7 @@ class EscacsKidsApp {
     });
   }
 
-  navigate(view) {
+  navigate(view, guidedStep = null) {
     if (this.videoPlayer) {
       this.videoPlayer.destroy();
       this.videoPlayer = null;
@@ -244,6 +250,8 @@ class EscacsKidsApp {
     sound.stopSpeaking();
     this.announcedKey = null;
     this.currentView = view;
+    this.guidedStep = guidedStep;
+    document.body.classList.toggle('guided', Boolean(guidedStep)); // hides the free-choice menus
     document.body.dataset.view = view; // lets the phone layout adapt to each section
     this.updateTopBar();
     window.scrollTo(0, 0);
@@ -266,6 +274,192 @@ class EscacsKidsApp {
     if (this.announcedKey === key) return;
     this.announcedKey = key;
     if (sound.voiceEnabled) sound.speak(text);
+  }
+
+  // ==================== GUIDED PATHS ====================
+  get pathSteps() {
+    const path = PATHS[this.progress.path];
+    return path ? path.stages.flatMap(st => st.steps) : [];
+  }
+
+  isStepDone(step) {
+    const id = step.slice(2);
+    switch (step[0]) {
+      case 'v': return this.progress.videosWatched.includes(id);
+      case 'l': return Boolean(this.progress.lessonsDone[id]);
+      case 'p': return this.progress.puzzlesDone.includes(id);
+      default: return this.progress.gamesFinished.includes(id);
+    }
+  }
+
+  describeStep(step) {
+    const id = step.slice(2);
+    switch (step[0]) {
+      case 'v': return '🎬 Mira el vídeo';
+      case 'l': return '🎓 Practica';
+      case 'p': return '🧩 Resol el repte';
+      default: return `${BOTS.find(b => b.id === id).emoji} Juga la partida`;
+    }
+  }
+
+  // First step still to do, looking onwards from the given one and then from the start
+  nextStep(after = null) {
+    const steps = this.pathSteps;
+    const from = steps.indexOf(after) + 1;
+    return [...steps.slice(from), ...steps.slice(0, from)].find(st => !this.isStepDone(st)) || null;
+  }
+
+  startStep(step) {
+    const id = step.slice(2);
+    switch (step[0]) {
+      case 'v':
+        this.activeVideoId = id;
+        this.navigate('videos', step);
+        break;
+      case 'l':
+        this.activeLessonIdx = LESSONS.findIndex(l => l.id === id);
+        this.navigate('lessons', step);
+        break;
+      case 'p':
+        this.activePuzzleTier = 'tots';
+        this.activePuzzleIdx = PUZZLES.findIndex(z => z.id === id);
+        this.navigate('puzzles', step);
+        break;
+      default:
+        this.activeBotId = id;
+        this.navigate('play', step);
+    }
+  }
+
+  // Strip above the activity: where the child is, and the way back to the path
+  showPathStrip() {
+    if (!this.guidedStep) return;
+    const { stages } = PATHS[this.progress.path];
+    const n = stages.findIndex(st => st.steps.includes(this.guidedStep));
+    const strip = document.createElement('div');
+    strip.className = 'path-strip';
+    strip.innerHTML = `
+      <button type="button" class="chip-btn">🗺️ El camí</button>
+      <strong>${stages[n].title}</strong>
+      <span class="path-dots" role="img" aria-label="Pas ${stages[n].steps.indexOf(this.guidedStep) + 1} de ${stages[n].steps.length}">
+        ${stages[n].steps.map(st => `<i class="${this.isStepDone(st) ? 'done' : ''} ${st === this.guidedStep ? 'now' : ''}"></i>`).join('')}
+      </span>
+    `;
+    strip.querySelector('button').addEventListener('click', () => {
+      sound.play('pop');
+      this.navigate('home');
+    });
+    this.root.prepend(strip);
+  }
+
+  // Once the step is done, a green button leads to the next one. Returns false outside the path.
+  offerNextStep(container) {
+    if (!this.guidedStep) return false;
+    this.root.querySelector('.path-dots .now')?.classList.add('done');
+    if (container.querySelector('.btn-next-step')) return true;
+    const next = this.nextStep(this.guidedStep);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'btn-3d btn-green btn-next-step';
+    btn.textContent = next ? 'Següent pas ➡️' : '🏆 Final del camí!';
+    btn.addEventListener('click', () => {
+      sound.play('pop');
+      if (next) {
+        this.startStep(next);
+      } else {
+        this.navigate('home');
+        sound.play('win');
+        confetti.burst(130);
+        sound.speak(PATH_VOICE.done);
+      }
+    });
+    container.append(btn);
+    btn.scrollIntoView({ block: 'nearest' }); // small screens
+    return true;
+  }
+
+  pathCardHtml() {
+    const path = PATHS[this.progress.path];
+    if (!path) {
+      return `
+        <section class="path-card">
+          <div class="path-head">
+            <span class="path-mascot" aria-hidden="true">🐉</span>
+            <h1>Per on comencem?</h1>
+            ${SPEAK_BTN}
+          </div>
+          <div class="path-choices">
+            ${Object.entries(PATHS).map(([id, p]) => `
+              <button type="button" class="path-choice" data-path="${id}">
+                <span class="path-choice-icon">${p.emoji}</span>
+                <span><strong>${p.title}</strong><small>${p.desc}</small></span>
+              </button>
+            `).join('')}
+          </div>
+        </section>
+      `;
+    }
+
+    const next = this.nextStep();
+    const current = path.stages.findIndex(st => st.steps.includes(next));
+    const otherId = Object.keys(PATHS).find(id => id !== this.progress.path);
+    return `
+      <section class="path-card">
+        <div class="path-head">
+          <span class="path-mascot" aria-hidden="true">${path.emoji}</span>
+          <div>
+            <h1>${next ? 'El teu camí' : 'Has acabat el camí!'}</h1>
+            <small>${next ? `Etapa ${current + 1} de ${path.stages.length} · ${path.stages[current].title}` : 'Ja pots jugar amb qui vulguis!'}</small>
+          </div>
+          ${SPEAK_BTN}
+        </div>
+        ${next
+          ? `<button type="button" class="btn-3d btn-green path-go" id="btn-path-go">▶️ <span>${this.describeStep(next)}</span></button>`
+          : `<button type="button" class="btn-3d btn-green path-go" data-path="${otherId}">${PATHS[otherId].emoji} <span>Ves a l'altre camí</span></button>`}
+        <ol class="path-stages">
+          ${path.stages.map((st, i) => {
+            const done = st.steps.every(x => this.isStepDone(x));
+            const state = done ? 'done' : (i === current ? 'now' : 'later');
+            const label = { done: 'fet', now: 'ara toca aquesta', later: 'encara no' }[state];
+            return `
+              <li class="path-stage ${state}">
+                <button type="button" data-stage="${i}" ${state === 'later' ? 'disabled' : ''} aria-label="${i + 1}. ${st.title}: ${label}">
+                  ${st.piece ? getPieceSVG(st.piece, 'w') : `<span>${st.icon}</span>`}
+                </button>
+                <small>${st.title}</small>
+              </li>
+            `;
+          }).join('')}
+        </ol>
+        ${next ? `<button type="button" class="path-switch" data-path="${otherId}">Canvia de camí: ${PATHS[otherId].emoji} ${PATHS[otherId].title}</button>` : ''}
+      </section>
+    `;
+  }
+
+  setupPathCard() {
+    const card = this.root.querySelector('.path-card');
+    const phrase = !this.progress.path ? PATH_VOICE.choose : (this.nextStep() ? PATH_VOICE.follow : PATH_VOICE.done);
+    card.querySelector('.speak-btn').addEventListener('click', () => sound.speak(phrase));
+    card.querySelectorAll('[data-path]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        sound.play('unlock');
+        this.progress.path = btn.dataset.path;
+        saveProgress(this.progress);
+        this.navigate('home');
+        if (this.nextStep()) sound.speak(PATH_VOICE.follow);
+      });
+    });
+    card.querySelector('#btn-path-go')?.addEventListener('click', () => {
+      sound.play('pop');
+      this.startStep(this.nextStep());
+    });
+    card.querySelectorAll('[data-stage]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const { steps } = PATHS[this.progress.path].stages[btn.dataset.stage];
+        sound.play('pop');
+        this.startStep(steps.find(st => !this.isStepDone(st)) || steps[0]); // a finished stage can be repeated
+      });
+    });
   }
 
   // On phones the level list is a single sideways-scrolling row: keep the current one in sight
@@ -299,20 +493,9 @@ class EscacsKidsApp {
         </div>
       </section>
 
-      <section class="home-hero">
-        <div class="hero-mascot" aria-hidden="true">🐉</div>
-        <div class="hero-text">
-          <div class="hero-pill">✨ Benvingut al Regne dels Escacs!</div>
-          <h1>Aprèn a jugar a escacs jugant!</h1>
-          <p>Descobreix el poder màgic de cada peça amb 9 vídeos animats, 11 minijocs, 12 reptes, partides contra amics i la Botiga d'Estrelles!</p>
-          <div class="hero-actions">
-            <button type="button" class="btn-3d btn-pink" data-go="videos">🎬 Mira els Vídeos</button>
-            <button type="button" class="btn-3d btn-green" data-go="lessons">🎓 Comença l'Escola</button>
-            <button type="button" class="btn-3d btn-blue" data-go="play">🤖 Juga una Partida</button>
-          </div>
-        </div>
-      </section>
+      ${this.pathCardHtml()}
 
+      <h2 class="free-title">O tria tu mateix</h2>
       <section class="mode-grid">
         <button type="button" class="mode-card card-pink" data-go="videos">
           <div class="mode-icon">🎬</div>
@@ -383,6 +566,8 @@ class EscacsKidsApp {
         this.navigate(el.dataset.go);
       });
     });
+
+    this.setupPathCard();
 
     this.root.querySelectorAll('[data-piece-talk]').forEach(el => {
       el.addEventListener('click', () => {
@@ -456,6 +641,7 @@ class EscacsKidsApp {
       </div>
     `;
 
+    this.showPathStrip();
     const mount = document.getElementById('video-player-mount');
     this.videoPlayer = new AnimatedVideoPlayer(mount, {
       theme: this.progress.theme,
@@ -467,6 +653,7 @@ class EscacsKidsApp {
           const btn = this.root.querySelector(`[data-ep="${epId}"] .ep-status`);
           if (btn) btn.textContent = '⭐';
         }
+        this.offerNextStep(mount.querySelector('.video-controls'));
       },
     });
 
@@ -543,6 +730,7 @@ class EscacsKidsApp {
       });
     });
 
+    this.showPathStrip();
     this.centerActivePill();
     this.setupInstructions(lesson.id, `${lesson.goal} ${lesson.tip}`);
     this.initLessonGame(lesson);
@@ -689,7 +877,7 @@ class EscacsKidsApp {
             confetti.burst(100);
             fbEl.innerHTML = `🎉 <strong>Nivell completat!</strong> Has guanyat ${'⭐'.repeat(earnedStars)}!`;
             sound.speak('Molt bé! Has completat el nivell!');
-            if (this.activeLessonIdx < LESSONS.length - 1) nextBtn.classList.remove('hidden');
+            if (!this.offerNextStep(nextBtn.parentElement) && this.activeLessonIdx < LESSONS.length - 1) nextBtn.classList.remove('hidden');
           }
 
           ui.render({
@@ -854,6 +1042,7 @@ class EscacsKidsApp {
       });
     });
 
+    this.showPathStrip();
     this.centerActivePill();
     this.setupInstructions(puzzle.id, puzzle.prompt);
 
@@ -879,7 +1068,11 @@ class EscacsKidsApp {
         const chosen = legalMoves.find(m => m.to[0] === r && m.to[1] === c);
         if (chosen) {
           const expected = steps[stepIdx];
-          const isMatch = puzzle.anyLegalEscape
+          // Any checkmate solves the puzzle, even if it is not the one we had in mind
+          game.makeMove(chosen);
+          const isMate = game.getGameStatus().result === 'checkmate';
+          game.undo();
+          const isMatch = puzzle.anyLegalEscape || isMate
             ? true
             : (expected &&
                chosen.from[0] === expected.from[0] &&
@@ -896,7 +1089,7 @@ class EscacsKidsApp {
             hintArrow = null;
             lastMove = { from: chosen.from, to: chosen.to };
 
-            const hasMoreSteps = expected && expected.reply && stepIdx < steps.length - 1;
+            const hasMoreSteps = !isMate && expected && expected.reply && stepIdx < steps.length - 1;
             if (hasMoreSteps) {
               sound.play('star');
               fbEl.textContent = '⭐ Molt bé! Primera jugada perfecta! Ara troba el remat!';
@@ -933,7 +1126,7 @@ class EscacsKidsApp {
               confetti.burst(100);
               fbEl.innerHTML = `🎉 <strong>${puzzle.successMsg}</strong>`;
               sound.speak(puzzle.successMsg);
-              if (this.activePuzzleIdx < PUZZLES.length - 1) nextBtn.classList.remove('hidden');
+              if (!this.offerNextStep(nextBtn.parentElement) && this.activePuzzleIdx < PUZZLES.length - 1) nextBtn.classList.remove('hidden');
               ui.render({
                 board: game.board, selected, legalMoves, lastMove, checkSquare: getCheckSq(),
                 animateMove: { from: chosen.from, to: chosen.to, piece: mover, capture: Boolean(chosen.capture) },
@@ -1065,6 +1258,7 @@ class EscacsKidsApp {
       });
     });
 
+    this.showPathStrip();
     const game = new ChessGame();
     let selected = null;
     let legalMoves = [];
@@ -1134,6 +1328,13 @@ class EscacsKidsApp {
     const checkEnd = () => {
       const st = game.getGameStatus();
       if (st.over) {
+        if (!is2P) {
+          if (!this.progress.gamesFinished.includes(bot.id)) {
+            this.progress.gamesFinished.push(bot.id);
+            saveProgress(this.progress);
+          }
+          this.offerNextStep(document.getElementById('btn-play-new').parentElement);
+        }
         if (st.result === 'checkmate') {
           if (st.winner === 'w') {
             turnEl.textContent = is2P ? '🏆 ESCAC I MAT! GUANYEN LES BLANQUES!' : '🏆 ESCAC I MAT! HAS GUANYAT!';
@@ -1160,7 +1361,7 @@ class EscacsKidsApp {
             if (is2P) confetti.burst(130);
           }
         } else {
-          turnEl.textContent = '🤝 Empat (Ofegat)!';
+          turnEl.textContent = st.result === 'stalemate' ? '🤝 Empat (Ofegat)!' : '🤝 Empat! La partida s\'ha acabat.';
           bubbleEl.textContent = '😊 Hem empatat! Quina partida més igualada!';
         }
         return true;

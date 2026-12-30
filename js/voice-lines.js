@@ -70,4 +70,7 @@ export const VOICE_LINES = new Set([
   'f68c4179', // Reina! La més poderosa: recta i en diagonal!
   '2d071c0d', // Rei! Fa 1 pas a qualsevol costat. Protegeix-lo!
   '51339999', // Escac i mat! Felicitats!
+  'da626cac', // Per on comencem? Si encara no saps jugar a escacs, toca la planta. El coet és per als que ja saben com es mouen les peces.
+  '970d5f7b', // Toca el botó gran per continuar el teu camí!
+  'bf29431e', // Molt bé! Has acabat tot el camí!
 ]);

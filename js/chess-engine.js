@@ -402,7 +402,19 @@ export class ChessGame {
       }
       return { over: true, result: 'stalemate', winner: null };
     }
+    if (this.isDeadDraw()) return { over: true, result: 'draw', winner: null };
     return { over: false, inCheck: checked };
+  }
+
+  // Games that nobody can win any more, or that go round in circles: only the kings
+  // left (with one knight or bishop at most), or 50 moves each without captures or pawn moves
+  isDeadDraw() {
+    const others = this.board.flat().filter(p => p && p.type !== 'k');
+    if (others.length === 0) return true;
+    if (others.length === 1 && 'nb'.includes(others[0].type)) return true;
+    const last = this.history.slice(-100);
+    return last.length === 100 && last.every(({ state, move }) =>
+      !move.capture && state.board[move.from[0]][move.from[1]].type !== 'p');
   }
 
   // Evaluate board from perspective of `aiColor`
