@@ -3,21 +3,21 @@ export const VOICE_LINES = new Set([
   '6a45aab6', // Porta la Torre en línia recta per recollir totes les estrelles! Toca la Torre i després toca un punt verd per moure-la!
   'd358ec89', // Porta l'Alfil en diagonal per atrapar les 3 estrelles! L'Alfil sempre camina en diagonal pel mateix color de casella.
   '80a99b28', // Fes servir els superpoders de la Reina (recte i diagonal) per recollir 4 estrelles! La Reina es mou com la Torre i l'Alfil junts!
-  '58a7fc82', // El Cavall salta fent una L! Agafa les estrelles i salta per sobre de les altres peces! Recorda: dos passos rectes i un cap al costat.
+  'ea8fe765', // El Cavall salta fent una L! Agafa les estrelles i salta per sobre dels altres! Recorda: dos passos rectes i un cap al costat.
   'edc163f8', // Porta el Peó fins dalt de tot per recollir l'estrella i coronar-se Reina! Al primer pas pots avançar dues caselles! I pots capturar el peó negre en diagonal.
   'e95fc888', // El Rei fa passos curtets d'una casella. Guia'l fins a totes les estrelles! El Rei pot anar a qualsevol de les 8 caselles que té al voltant.
-  'bb082d03', // Captura tots els peons negres del tauler amb la Torre i l'Alfil! En cada torn, tria: la Torre o l'Alfil?
-  'bbe1650f', // Captura la Torre i l'Alfil negres amb el Cavall! Cada salt en L t'acosta a les peces rivals. Salta per sobre dels teus peons!
-  '99a95e7e', // Recull les 5 estrelles i esquiva els teus peons! La Reina no salta per sobre de les altres peces. Es mou en línia recta i en diagonal!
+  'f38c8f47', // Captura tots els rivals del tauler amb la Torre i l'Alfil! En cada torn, tria: la Torre o l'Alfil?
+  '2f35a361', // Captura la Torre i l'Alfil negres amb el Cavall! Cada salt en L et porta cap als teus rivals. Salta per sobre dels blancs!
+  'b07cea94', // Recull les 5 estrelles i no xoquis amb ningú! La Reina no pot saltar per sobre de ningú. Es mou en línia recta i en diagonal!
   'a8a47c2c', // Fes servir la Torre, l'Alfil i el Cavall junts per atrapar totes les estrelles! Cada una té el seu camí: tria la millor per a cada estrella!
-  'afecc3ae', // Porta el Peó a coronar-se Reina i captura totes les peces negres del tauler! Primer puja el Peó fins dalt per aconseguir una Reina superpoderosa!
+  '79a4ecd6', // Porta el Peó a coronar-se Reina i captura totes les negres del tauler! Primer puja el Peó fins dalt per aconseguir una Reina superpoderosa!
   'd5f60e96', // Molt bé! Has completat el nivell!
   'f0aa239b', // La Torre blanca pot pujar fins dalt de tot i fer escac i mat! Troba el moviment!
-  'b4f899e8', // Fantàstic! El Rei negre queda atrapat darrere dels seus propis peons! Escac i Mat!
+  '08834339', // Fantàstic! El Rei negre no pot fugir! Escac i Mat!
   '83a5339c', // El Rei blanc ajuda la Reina! Acosta la Reina davant del Rei negre per fer Escac i Mat!
   'df9406f1', // Genial! La Reina fa Escac i Mat protegida pel seu Rei!
   '9d58ddc5', // La Torre negra ha quedat sense protecció! La teva Torre la pot capturar!
-  '81963439', // Bona vista! Sempre busca peces rivals que no estiguin protegides!
+  '70a6b533', // Bona vista! Mira sempre si el rival té algú sense protegir!
   '7873a553', // Mira la diagonal fosca! El teu Alfil pot capturar la Reina negra gratis!
   '11af0c51', // Molt bé! L'Alfil és molt perillós en diagonal, encara que sigui lluny!
   '25b7d2ca', // La Reina negra s'ha distret! El teu Cavall la pot capturar amb un salt en L!
@@ -52,7 +52,7 @@ export const VOICE_LINES = new Set([
   'eb70f6da', // Com que tenim dos alfils, un va per caselles clares i l'altre per caselles fosques. Quin equipàs!
   'db5affa5', // Hiii-ha! Sóc el Cavall! Jo em moc en forma de lletra L: 2 passos rectes i 1 cap al costat!
   '7da335a9', // Mira com faig el meu salt en L: 1, 2 endavant... i 1 cap a la dreta! I ja està!
-  '5156379a', // I sóc l'únic que salta per sobre de les altres peces! Res no m'atura!
+  '65c3015a', // I sóc l'únic que pot saltar per sobre dels altres! Res no m'atura!
   '4ac3aea5', // Hola campions! Sóc la Reina! Tinc els poders de la Torre i de l'Alfil junts!
   '615d2b74', // Puc anar recta, de costat i en diagonal tan lluny com vulgui. Cuida'm bé durant la partida!
   'ebd52e3d', // Sóc el Rei! Sóc el més important de tots, però només puc fer un pas a cada costat.
@@ -61,7 +61,7 @@ export const VOICE_LINES = new Set([
   '81686481', // Hi ha un moviment secret on el Rei i la Torre es mouen alhora! Es diu enroc!
   '55809a29', // Si el camí està lliure i no ens hem mogut abans, jo faig dos passos cap a la Torre...
   '9fca28b0', // ...i jo salto per sobre del Rei! Així el Rei queda ben protegit al seu castell!
-  '78d2a0ff', // Vols aprendre un truc de campió? Es diu forquilla: atacar dues peces rivals alhora!
+  '699dfe39', // Vols aprendre un truc de campió? Es diu forquilla: atacar dos rivals al mateix temps!
   '4a472d1f', // Salto a c7! Ara faig escac al Rei i a la vegada ataco la Torre! El Rei ha de fugir i guanyem la Torre!
   'fc326611', // Peó! Avança pas a pas i captura en diagonal!
   '45f49af4', // Torre! Corre en línia recta com un coet!
@@ -70,7 +70,7 @@ export const VOICE_LINES = new Set([
   'f68c4179', // Reina! La més poderosa: recta i en diagonal!
   '2d071c0d', // Rei! Fa 1 pas a qualsevol costat. Protegeix-lo!
   '51339999', // Escac i mat! Felicitats!
-  'da626cac', // Per on comencem? Si encara no saps jugar a escacs, toca la planta. El coet és per als que ja saben com es mouen les peces.
+  'afbc4dc0', // Per on comencem? Si encara no saps jugar a escacs, toca la planta. El coet és per als que ja saben jugar una mica.
   '970d5f7b', // Toca el botó gran per continuar el teu camí!
   'bf29431e', // Molt bé! Has acabat tot el camí!
 ]);

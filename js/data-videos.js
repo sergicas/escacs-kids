@@ -205,7 +205,7 @@ export const VIDEO_EPISODES = [
       },
       {
         speaker: '♞ Cavall Saltarí',
-        caption: 'I sóc l\'ÚNIC que SALTA per sobre de les altres peces! Res no m\'atura!',
+        caption: 'I sóc l\'ÚNIC que pot SALTAR per sobre dels altres! Res no m\'atura!',
         pieces: [
           { r: 7, c: 1, type: 'n', color: 'w' },
           { r: 6, c: 0, type: 'p', color: 'w' }, { r: 6, c: 1, type: 'p', color: 'w' }, { r: 6, c: 2, type: 'p', color: 'w' },
@@ -358,7 +358,7 @@ export const VIDEO_EPISODES = [
     scenes: [
       {
         speaker: '♞ Cavall Saltarí',
-        caption: 'Vols aprendre un truc de campió? Es diu FORQUILLA: atacar dues peces rivals alhora!',
+        caption: 'Vols aprendre un truc de campió? Es diu FORQUILLA: atacar dos rivals al mateix temps!',
         pieces: [
           { r: 3, c: 3, type: 'n', color: 'w' },
           { r: 0, c: 4, type: 'k', color: 'b' },

@@ -11,7 +11,7 @@ export const PUZZLES = [
     prompt: 'La Torre blanca pot pujar fins dalt de tot i fer ESCAC I MAT! Troba el moviment!',
     hint: { from: [7, 0], to: [0, 0] },
     solution: { from: [7, 0], to: [0, 0] },
-    successMsg: 'Fantàstic! El Rei negre queda atrapat darrere dels seus propis peons! Escac i Mat! 🎉',
+    successMsg: 'Fantàstic! El Rei negre no pot fugir! Escac i Mat! 🎉',
   },
   {
     id: 'puz-2',
@@ -35,7 +35,7 @@ export const PUZZLES = [
     prompt: 'La Torre negra ha quedat sense protecció! La teva Torre la pot capturar!',
     hint: { from: [7, 1], to: [4, 1] },
     solution: { from: [7, 1], to: [4, 1] },
-    successMsg: 'Bona vista! Sempre busca peces rivals que no estiguin protegides! ♜⭐',
+    successMsg: 'Bona vista! Mira sempre si el rival té algú sense protegir! ♜⭐',
   },
   {
     id: 'puz-8',

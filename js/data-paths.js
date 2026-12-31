@@ -39,7 +39,7 @@ export const PATHS = {
 
 // What the voice says on the home page
 export const PATH_VOICE = {
-  choose: 'Per on comencem? Si encara no saps jugar a escacs, toca la planta. El coet és per als que ja saben com es mouen les peces.',
+  choose: 'Per on comencem? Si encara no saps jugar a escacs, toca la planta. El coet és per als que ja saben jugar una mica.',
   follow: 'Toca el botó gran per continuar el teu camí!',
   done: 'Molt bé! Has acabat tot el camí!',
 };
