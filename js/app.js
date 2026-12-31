@@ -176,6 +176,7 @@ class EscacsKidsApp {
 
     this.root = document.getElementById('app-content');
     this.setupNav();
+    this.setupBackButton();
     this.updateTopBar();
     this.navigate('home');
   }
@@ -234,6 +235,15 @@ class EscacsKidsApp {
     });
   }
 
+  // Android's back button or gesture: from any section to the home page, and from there out of the app
+  setupBackButton() {
+    this.canGoBack = Boolean(window.history.state?.section); // still there after a reload
+    window.addEventListener('popstate', () => {
+      this.canGoBack = false;
+      if (this.currentView !== 'home') this.navigate('home');
+    });
+  }
+
   updateTopBar() {
     const starEl = document.getElementById('total-stars');
     if (starEl) starEl.textContent = countTotalStars(this.progress);
@@ -253,6 +263,10 @@ class EscacsKidsApp {
     sound.stopSpeaking();
     this.announcedKey = null;
     this.currentView = view;
+    if (view !== 'home' && !this.canGoBack) {
+      window.history.pushState({ section: true }, '');
+      this.canGoBack = true;
+    }
     this.guidedStep = guidedStep;
     document.body.classList.toggle('guided', Boolean(guidedStep)); // hides the free-choice menus
     document.body.dataset.view = view; // lets the phone layout adapt to each section
@@ -1700,7 +1714,9 @@ class EscacsKidsApp {
 
 window.addEventListener('DOMContentLoaded', () => {
   new EscacsKidsApp();
-  if ('serviceWorker' in navigator) {
+  // The Android app carries all its files inside: no need to keep copies
+  const insideAndroidApp = window.location.hostname === 'appassets.androidplatform.net';
+  if ('serviceWorker' in navigator && !insideAndroidApp) {
     let refreshing = false;
     navigator.serviceWorker.addEventListener('controllerchange', () => {
       if (!refreshing) {

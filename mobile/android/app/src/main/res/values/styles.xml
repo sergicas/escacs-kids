@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <color name="fons">#E0F7FA</color>
+    <color name="fons_icona">#2B3A7A</color>
+    <style name="Escacs" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/fons</item>
+        <item name="android:statusBarColor">@color/fons</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:navigationBarColor">@color/fons</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="27">true</item>
+    </style>
+</resources>

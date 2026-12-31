@@ -95,6 +95,12 @@ class SoundEngine {
     this.musicStep = 0;
     this.masterGain = null;
     this.musicGain = null;
+
+    // Quiet while the app is in the background, and carry on when the child is back
+    document.addEventListener('visibilitychange', () => {
+      if (!this.ctx) return;
+      (document.hidden ? this.ctx.suspend() : this.ctx.resume()).catch(() => {});
+    });
   }
 
   ensureContext() {
@@ -110,13 +116,14 @@ class SoundEngine {
       this.musicGain.gain.value = 0.16;
       this.musicGain.connect(this.masterGain);
     }
-    if (this.ctx.state !== 'running') { // 'suspended', or 'interrupted' on iPhone after a call
+    if (this.ctx.state !== 'running' && !document.hidden) { // 'suspended', or 'interrupted' on iPhone after a call
       this.ctx.resume().catch(() => {});
     }
     return this.ctx;
   }
 
   playNote(freq, duration = 0.18, type = 'triangle', volume = 0.3, delay = 0, dest = null) {
+    if (document.hidden) return;
     const ctx = this.ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime + delay;

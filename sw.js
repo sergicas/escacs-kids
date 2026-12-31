@@ -1,5 +1,5 @@
 // Network-First Offline Service Worker for Regne dels Escacs (auto-updates smoothly on iPhone!)
-const CACHE_NAME = 'regne-escacs-v8';
+const CACHE_NAME = 'regne-escacs-v9';
 const ASSETS = [
   './',
   './index.html',
@@ -20,7 +20,10 @@ const ASSETS = [
   './js/voice-lines.js',
   './icons/apple-touch-icon.png',
   './icons/icon-192.png',
-  './icons/icon-512.png'
+  './icons/icon-512.png',
+  './icons/icon-maskable-512.png',
+  './fonts/fredoka.woff2',
+  './fonts/nunito.woff2'
 ];
 
 // Recorded voice for offline use; a missing phrase must not spoil the rest
