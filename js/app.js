@@ -1,11 +1,12 @@
 // Main Application Controller for "Regne dels Escacs" v3
 // Features: Videos, School, Multi-move Puzzles, AI + 2-Player, Blunder Coach, Profile & Star Shop
 
-import { ChessGame, inBounds, PIECE_VALUES } from './chess-engine.js';
+import { ChessGame } from './chess-engine.js';
 import { InteractiveBoard, BOARD_THEMES } from './board-ui.js';
 import { PIECE_INFO, PIECE_STYLES, getPieceSVG, setPieceStyle } from './pieces-svg.js';
 import { VIDEO_EPISODES } from './data-videos.js';
 import { LESSONS } from './data-lessons.js';
+import { lessonMoves, solveLesson } from './lesson-solver.js';
 import { PUZZLES } from './data-puzzles.js';
 import { PATHS, PATH_VOICE } from './data-paths.js';
 import { AnimatedVideoPlayer } from './video-player.js';
@@ -102,6 +103,7 @@ function loadProgress() {
         wins: p.wins || 0,
         gamesFinished: p.gamesFinished || [], // mascots the child has finished a game with
         path: p.path || null, // guided path chosen on the home page
+        games: p.games || {}, // unfinished games, by mascot
         theme: p.theme || 'prat',
         pieceStyle: p.pieceStyle || 'classic',
         melody: p.melody || 'aventura',
@@ -123,6 +125,7 @@ function loadProgress() {
     wins: 0,
     gamesFinished: [],
     path: null,
+    games: {},
     theme: 'prat',
     pieceStyle: 'classic',
     melody: 'aventura',
@@ -751,6 +754,7 @@ class EscacsKidsApp {
     let legalMoves = [];
     let moveCount = 0;
     let completed = false;
+    let goingBack = false;
     let lastMove = null;
     let hintArrow = null;
 
@@ -769,70 +773,44 @@ class EscacsKidsApp {
       remEl.textContent = lesson.captureAllBlack ? `${countBlack()} peces ♟️` : `${stars.length} estrelles ⭐`;
     };
 
-    const getMiniGameMoves = (r, c) => {
-      const p = board[r][c];
-      if (!p || p.color !== 'w') return [];
-      const moves = [];
-      const addIfValid = (nr, nc) => {
-        if (!inBounds(nr, nc) || obsSet.has(`${nr},${nc}`)) return false;
-        const target = board[nr][nc];
-        if (!target) {
-          moves.push({ from: [r, c], to: [nr, nc] });
-          return true;
-        }
-        if (target.color === 'b') {
-          moves.push({ from: [r, c], to: [nr, nc], capture: target });
-        }
-        return false;
-      };
+    const getMiniGameMoves = (r, c) => lessonMoves(board, obsSet, r, c);
+    const solve = () => solveLesson(board, stars, obsSet, lesson.captureAllBlack);
 
-      if (p.type === 'p') {
-        if (inBounds(r - 1, c) && !obsSet.has(`${r - 1},${c}`) && !board[r - 1][c]) {
-          moves.push({ from: [r, c], to: [r - 1, c] });
-          if (r === 6 && !obsSet.has(`${r - 2},${c}`) && !board[r - 2][c]) {
-            moves.push({ from: [r, c], to: [r - 2, c] });
-          }
-        }
-        for (const dc of [-1, 1]) {
-          const nr = r - 1, nc = c + dc;
-          if (inBounds(nr, nc) && board[nr][nc]?.color === 'b') {
-            moves.push({ from: [r, c], to: [nr, nc], capture: board[nr][nc] });
-          }
-        }
-      } else if (p.type === 'n') {
-        for (const [dr, dc] of [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]]) {
-          addIfValid(r + dr, c + dc);
-        }
-      } else if (p.type === 'k') {
-        for (let dr = -1; dr <= 1; dr++) {
-          for (let dc = -1; dc <= 1; dc++) {
-            if (dr === 0 && dc === 0) continue;
-            addIfValid(r + dr, c + dc);
-          }
-        }
-      } else {
-        const dirs = [];
-        if (p.type === 'r' || p.type === 'q') dirs.push([-1,0],[1,0],[0,-1],[0,1]);
-        if (p.type === 'b' || p.type === 'q') dirs.push([-1,-1],[-1,1],[1,-1],[1,1]);
-        for (const [dr, dc] of dirs) {
-          let nr = r + dr, nc = c + dc;
-          while (addIfValid(nr, nc)) { nr += dr; nc += dc; }
-        }
-      }
-      return moves;
+    // The child went into a dead end (a pawn cannot go back): show it, then undo that move
+    const leaveDeadEnd = (undoMove) => {
+      sound.play('invalid');
+      fbEl.textContent = '🚧 Per aquí el camí està tallat! Tornem enrere i segueix la fletxa daurada.';
+      goingBack = true;
+      setTimeout(() => {
+        if (this.activeBoardUI !== ui) return; // the child has left this level
+        undoMove();
+        goingBack = false;
+        showHint();
+      }, 1800);
+    };
+
+    const showHint = () => {
+      const next = solve()?.[0];
+      if (!next) return false;
+      selected = next.from;
+      legalMoves = getMiniGameMoves(...next.from);
+      hintArrow = { from: next.from, to: next.to };
+      ui.render({ board, selected, legalMoves, lastMove, stars, obstacles, hintArrow });
+      return true;
     };
 
     const ui = new InteractiveBoard(document.getElementById('lesson-board'), {
       theme: this.progress.theme,
       showLabels: this.progress.showLabels,
       onSquareClick: (r, c) => {
-        if (completed) return;
+        if (completed || goingBack) return;
         const clickedMove = legalMoves.find(m => m.to[0] === r && m.to[1] === c);
 
         if (clickedMove) {
           const [fr, fc] = clickedMove.from;
           const mover = board[fr][fc];
           const captured = board[r][c];
+          const before = { type: mover.type, stars: [...stars], lastMove };
           board[r][c] = mover;
           board[fr][fc] = null;
 
@@ -884,6 +862,17 @@ class EscacsKidsApp {
             board, selected, legalMoves, lastMove, stars, obstacles, hintArrow,
             animateMove: { from: [fr, fc], to: [r, c], piece: { ...mover }, capture: Boolean(captured || starIdx !== -1) },
           });
+
+          if (!won && !solve()) {
+            leaveDeadEnd(() => {
+              mover.type = before.type;
+              board[fr][fc] = mover;
+              board[r][c] = captured;
+              stars = before.stars;
+              lastMove = before.lastMove;
+              updateRemaining();
+            });
+          }
           return;
         }
 
@@ -918,37 +907,9 @@ class EscacsKidsApp {
     });
 
     document.getElementById('btn-lesson-hint').addEventListener('click', () => {
-      if (completed) return;
+      if (completed || goingBack) return;
       sound.play('pop');
-      const targets = lesson.captureAllBlack
-        ? (() => {
-            const arr = [];
-            for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) if (board[r][c]?.color === 'b') arr.push([r, c]);
-            return arr;
-          })()
-        : stars;
-
-      let bestMove = null;
-      let bestDist = Infinity;
-      for (let r = 0; r < 8; r++) {
-        for (let c = 0; c < 8; c++) {
-          if (board[r][c]?.color === 'w') {
-            for (const m of getMiniGameMoves(r, c)) {
-              for (const [tr, tc] of targets) {
-                const d = Math.abs(m.to[0] - tr) + Math.abs(m.to[1] - tc);
-                if (d < bestDist) { bestDist = d; bestMove = m; }
-              }
-            }
-          }
-        }
-      }
-      if (bestMove) {
-        selected = bestMove.from;
-        legalMoves = getMiniGameMoves(bestMove.from[0], bestMove.from[1]);
-        hintArrow = { from: bestMove.from, to: bestMove.to };
-        ui.render({ board, selected, legalMoves, lastMove, stars, obstacles, hintArrow });
-        fbEl.textContent = '💡 Prova de seguir la fletxa daurada!';
-      }
+      if (showHint()) fbEl.textContent = '💡 Prova de seguir la fletxa daurada!';
     });
 
     nextBtn.addEventListener('click', () => {
@@ -1259,7 +1220,7 @@ class EscacsKidsApp {
     });
 
     this.showPathStrip();
-    const game = new ChessGame();
+    let game = new ChessGame();
     let selected = null;
     let legalMoves = [];
     let lastMove = null;
@@ -1268,6 +1229,39 @@ class EscacsKidsApp {
     let waitingBlunderChoice = false;
     let pendingPromoMove = null;
     let winCounted = false; // undoing a checkmate and repeating it must not count twice
+
+    // An unfinished game is kept move by move, so the child finds it again after visiting
+    // another section or closing the app
+    const saveGame = () => {
+      if (game.history.length === 0 || game.getGameStatus().over) delete this.progress.games[bot.id];
+      else this.progress.games[bot.id] = { moves: game.history.map(h => h.saved), winCounted };
+      saveProgress(this.progress);
+    };
+
+    const playMove = (move, promoType = null) => {
+      game.makeMove(move, promoType);
+      game.history.at(-1).saved = [...move.from, ...move.to, promoType];
+      saveGame();
+    };
+
+    const restoreGame = () => {
+      const stored = this.progress.games[bot.id];
+      if (!stored) return false;
+      for (const [fr, fc, tr, tc, promoType] of stored.moves) {
+        const move = game.getLegalMovesFor(fr, fc, true).find(m => m.to[0] === tr && m.to[1] === tc);
+        if (!move) { // damaged data: start again
+          game = new ChessGame();
+          lastMove = null;
+          delete this.progress.games[bot.id];
+          return false;
+        }
+        game.makeMove(move, promoType);
+        game.history.at(-1).saved = [fr, fc, tr, tc, promoType];
+        lastMove = { from: move.from, to: move.to };
+      }
+      winCounted = stored.winCounted;
+      return true;
+    };
 
     const turnEl = document.getElementById('play-turn');
     const bubbleEl = document.getElementById('play-bubble');
@@ -1303,26 +1297,6 @@ class EscacsKidsApp {
         animateMove,
       });
       updateCaptured();
-    };
-
-    // Detect if the player just left a valuable piece (N, B, R, Q) hanging for free!
-    const detectBlunder = (movedTo) => {
-      const [tr, tc] = movedTo;
-      const movedPiece = game.board[tr][tc];
-      if (!movedPiece || movedPiece.color !== 'w' || movedPiece.type === 'p' || movedPiece.type === 'k') return null;
-
-      const blackMoves = game.getAllLegalMoves('b');
-      const attackers = blackMoves.filter(m => m.to[0] === tr && m.to[1] === tc);
-      if (attackers.length === 0) return null;
-
-      const defended = game.isSquareAttacked(tr, tc, 'w');
-      const minAttackerVal = Math.min(...attackers.map(m => PIECE_VALUES[game.board[m.from[0]][m.from[1]].type]));
-      const myVal = PIECE_VALUES[movedPiece.type];
-
-      if (!defended || minAttackerVal < myVal) {
-        return movedPiece.type;
-      }
-      return null;
     };
 
     const checkEnd = () => {
@@ -1383,11 +1357,12 @@ class EscacsKidsApp {
       if (is2P || game.turn !== 'b') return;
       aiThinking = true;
       setTimeout(() => {
+        if (this.activeBoardUI !== ui) return; // the child has left; the mascot will move when they are back
         const aiMove = game.chooseAIMove(bot.id);
         aiThinking = false;
         if (!aiMove) { checkEnd(); return; }
         const aiPiece = { ...game.board[aiMove.from[0]][aiMove.from[1]] };
-        game.makeMove(aiMove);
+        playMove(aiMove);
         if (aiMove.promotion) aiPiece.type = 'q';
         lastMove = { from: aiMove.from, to: aiMove.to };
         sound.play(aiMove.capture ? 'capture' : 'move');
@@ -1401,7 +1376,7 @@ class EscacsKidsApp {
 
     const finishPlayerMove = (move, promoType = null) => {
       const mover = { ...game.board[move.from[0]][move.from[1]] };
-      game.makeMove(move, promoType);
+      playMove(move, promoType);
       if (promoType) mover.type = promoType;
       selected = null;
       legalMoves = [];
@@ -1411,11 +1386,13 @@ class EscacsKidsApp {
       else sound.play(move.capture ? 'capture' : 'move');
 
       refreshBoard({ from: move.from, to: move.to, piece: mover, capture: Boolean(move.capture) });
-      if (checkEnd()) return;
+      if (!checkEnd()) replyToPlayer();
+    };
 
-      // Smart Blunder Coach in AI mode!
+    // The mascot's turn: warn about a mistake first, or move
+    const replyToPlayer = () => {
       if (!is2P && game.turn === 'b') {
-        const blunderType = detectBlunder(move.to);
+        const blunderType = game.findBlunder();
         if (blunderType) {
           waitingBlunderChoice = true;
           sound.play('warning');
@@ -1433,6 +1410,7 @@ class EscacsKidsApp {
       blunderAlert.classList.add('hidden');
       waitingBlunderChoice = false;
       game.undo();
+      saveGame();
       lastMove = null;
       refreshBoard();
       checkEnd();
@@ -1524,6 +1502,7 @@ class EscacsKidsApp {
       // Black hasn't replied yet (error warning or checkmate), two steps otherwise.
       game.undo();
       while (!is2P && game.turn !== 'w' && game.undo());
+      saveGame();
       selected = null;
       legalMoves = [];
       lastMove = null;
@@ -1534,10 +1513,18 @@ class EscacsKidsApp {
 
     document.getElementById('btn-play-new').addEventListener('click', () => {
       sound.play('click');
+      delete this.progress.games[bot.id];
+      saveProgress(this.progress);
       this.renderPlay();
     });
 
+    const resumed = restoreGame();
     refreshBoard();
+    if (resumed) {
+      checkEnd();
+      bubbleEl.textContent = '👋 Seguim la partida on la vam deixar!';
+      replyToPlayer();
+    }
   }
 
   // ==================== TROPHIES & STAR SHOP VIEW ====================

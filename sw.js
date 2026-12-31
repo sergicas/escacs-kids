@@ -1,5 +1,5 @@
 // Network-First Offline Service Worker for Regne dels Escacs (auto-updates smoothly on iPhone!)
-const CACHE_NAME = 'regne-escacs-v7';
+const CACHE_NAME = 'regne-escacs-v8';
 const ASSETS = [
   './',
   './index.html',
@@ -11,6 +11,7 @@ const ASSETS = [
   './js/chess-engine.js',
   './js/confetti.js',
   './js/data-lessons.js',
+  './js/lesson-solver.js',
   './js/data-paths.js',
   './js/data-puzzles.js',
   './js/data-videos.js',

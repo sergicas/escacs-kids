@@ -38,7 +38,7 @@ export const LESSONS = [
     pieces: [{ r: 4, c: 4, type: 'q', color: 'w' }],
     stars: [[1, 4], [1, 7], [5, 3], [5, 1]],
     obstacles: [[3, 3], [3, 5]],
-    parMoves: 4,
+    parMoves: 5,
   },
   {
     id: 'les-cavall-1',
@@ -131,7 +131,7 @@ export const LESSONS = [
     pieces: [{ r: 7, c: 0, type: 'q', color: 'w' }],
     stars: [[7, 4], [3, 4], [0, 7], [0, 2], [4, 2]],
     obstacles: [[5, 4], [3, 6], [2, 2], [6, 2]],
-    parMoves: 5,
+    parMoves: 7,
   },
   {
     id: 'les-equip',
@@ -148,7 +148,7 @@ export const LESSONS = [
     ],
     stars: [[1, 0], [3, 6], [5, 5], [2, 5]],
     obstacles: [[4, 0], [5, 4]],
-    parMoves: 5,
+    parMoves: 6,
   },
   {
     id: 'les-gran-final',

@@ -417,6 +417,78 @@ export class ChessGame {
       !move.capture && state.board[move.from[0]][move.from[1]].type !== 'p');
   }
 
+  // Try a move, look at the position with `look`, and put everything back
+  tryMove(move, look) {
+    const snap = this.cloneState();
+    this.applyMoveRaw(move);
+    const result = look();
+    this.restoreState(snap);
+    return result;
+  }
+
+  // Material a move wins at once (captured piece, promotion)
+  moveGain(move) {
+    return (move.capture ? PIECE_VALUES[move.capture.type] : 0)
+      + (move.promotion ? PIECE_VALUES[move.promotion] - PIECE_VALUES.p : 0);
+  }
+
+  // Most material the side to move can win by exchanging pieces on one square
+  exchangeOn(r, c) {
+    let best = 0;
+    for (const m of this.getAllLegalMoves()) {
+      if (m.capture && m.to[0] === r && m.to[1] === c) {
+        best = Math.max(best, this.moveGain(m) - this.tryMove(m, () => this.exchangeOn(r, c)));
+      }
+    }
+    return best;
+  }
+
+  // Best answer for the side to move: checkmate, or the capture that wins most
+  bestReply() {
+    let best = 0;
+    for (const m of this.getAllLegalMoves()) {
+      const value = this.tryMove(m, () => {
+        if (this.inCheck() && this.getAllLegalMoves().length === 0) return Infinity;
+        return m.capture || m.promotion ? this.moveGain(m) - this.exchangeOn(...m.to) : 0;
+      });
+      best = Math.max(best, value);
+    }
+    return best;
+  }
+
+  // Most material the side to move can win with one capture (on `square` only, if given),
+  // once the other side has answered as well as it can
+  biggestThreat(square = null) {
+    let worst = 0;
+    for (const m of this.getAllLegalMoves()) {
+      if (!m.capture || (square && (m.to[0] !== square[0] || m.to[1] !== square[1]))) continue;
+      worst = Math.max(worst, this.moveGain(m) - this.tryMove(m, () => this.bestReply()));
+    }
+    return worst;
+  }
+
+  // Did the last move give a knight, bishop, rook or queen away? Returns the piece type, or
+  // null when it is a fair exchange, a good sacrifice, or nothing better could be played
+  findBlunder() {
+    const last = this.history.at(-1);
+    if (!last) return null;
+    const { move } = last;
+    const piece = this.board[move.to[0]][move.to[1]];
+    if ('pk'.includes(piece.type)) return null;
+    const MARGIN = 150; // smaller differences, like bishop for knight, are not mistakes
+    const gain = this.moveGain(move);
+    if (this.biggestThreat(move.to) - gain < MARGIN) return null;
+
+    const result = gain - this.biggestThreat();
+    const now = this.cloneState();
+    this.restoreState(last.state);
+    this.restoreState(this.cloneState()); // work on a copy: undo still needs the original
+    const better = this.getAllLegalMoves().some(m =>
+      this.tryMove(m, () => this.moveGain(m) - this.biggestThreat() >= result + MARGIN));
+    this.restoreState(now);
+    return better ? piece.type : null;
+  }
+
   // Evaluate board from perspective of `aiColor`
   evaluate(aiColor) {
     let score = 0;
